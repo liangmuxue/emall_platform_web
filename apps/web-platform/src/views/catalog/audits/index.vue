@@ -27,7 +27,11 @@ type Product = {
   id: number;
   createdAt?: string;
   marketPrice?: null | number;
+  isHomeRecommend?: boolean;
+  isHot?: boolean;
+  isNew?: boolean;
   memberPrice?: null | number;
+  pointsZone?: string;
   price?: null | number;
   priceFrom?: boolean;
   productName: string;
@@ -520,6 +524,16 @@ onMounted(load);
             <div class="meta">
               <span>{{ current.shopName }}</span>
               <span>{{ current.categoryName }}</span>
+              <span>{{ current.pointsZone || '不参与积分专区' }}</span>
+              <span>{{
+                [
+                  current.isNew ? '新品' : '',
+                  current.isHot ? '爆品' : '',
+                  current.isHomeRecommend ? '首页推荐' : '',
+                ]
+                  .filter(Boolean)
+                  .join(' / ') || '无展示标记'
+              }}</span>
               <span>{{ current.spuNo || '未填货号' }}</span>
               <span>{{
                 (current.createdAt || '').slice(0, 16) || '提交时间未记录'

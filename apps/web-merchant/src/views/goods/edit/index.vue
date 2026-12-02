@@ -79,6 +79,10 @@ const form = reactive({
   categoryId: undefined as number | undefined,
   fakeSold: undefined as number | undefined,
   imageUrls: [] as string[],
+  isHomeRecommend: false,
+  isHot: false,
+  isNew: false,
+  pointsZone: '',
   productName: '',
   specImages: true,
   specs: [] as Spec[],
@@ -371,6 +375,10 @@ async function loadProduct(id: string) {
     detail?: string;
     fakeSold?: number;
     imageUrls?: string[];
+    isHomeRecommend?: boolean;
+    isHot?: boolean;
+    isNew?: boolean;
+    pointsZone?: string;
     productName: string;
     services?: string;
     skus: Array<Spec & { parentKey?: string }>;
@@ -383,6 +391,10 @@ async function loadProduct(id: string) {
   form.spuNo = product.spuNo;
   form.categoryId = product.categoryId;
   form.fakeSold = product.fakeSold || undefined;
+  form.pointsZone = product.pointsZone || '';
+  form.isNew = Boolean(product.isNew);
+  form.isHot = Boolean(product.isHot);
+  form.isHomeRecommend = Boolean(product.isHomeRecommend);
   form.imageUrls = product.imageUrls || [];
   form.specImages = product.specImages !== false;
   salesStatus.value = product.salesStatus || '';
@@ -521,6 +533,10 @@ function payload() {
     detail: htmlOf(detailRef.value),
     fakeSold: form.fakeSold || 0,
     imageUrls: form.imageUrls,
+    isHomeRecommend: form.isHomeRecommend,
+    isHot: form.isHot,
+    isNew: form.isNew,
+    pointsZone: form.pointsZone.trim(),
     productName: form.productName.trim(),
     services: htmlOf(servicesRef.value),
     skus: form.specs.map((sku) => {
@@ -601,6 +617,10 @@ function validateStep(index: number) {
 async function startNewProduct() {
   form.categoryId = undefined;
   form.fakeSold = undefined;
+  form.pointsZone = '';
+  form.isNew = false;
+  form.isHot = false;
+  form.isHomeRecommend = false;
   form.imageUrls = [];
   form.productName = '';
   form.specImages = true;
@@ -783,6 +803,22 @@ onBeforeUnmount(() => {
                 />
                 <p class="help">系统自动生成，全平台唯一，保存后不能修改。</p>
               </label>
+              <label class="field">
+                <span>积分专区</span>
+                <Input
+                  v-model:value="form.pointsZone"
+                  placeholder="例如大健康专区，不填则不参与品类加码"
+                />
+              </label>
+              <div class="field">
+                <span>展示标记</span>
+                <div class="album">
+                  <label><input v-model="form.isNew" type="checkbox" /> 新品</label>
+                  <label><input v-model="form.isHot" type="checkbox" /> 爆品</label>
+                  <label><input v-model="form.isHomeRecommend" type="checkbox" />
+                    首页推荐</label>
+                </div>
+              </div>
               <label class="field span-2">
                 <span>基础已售</span>
                 <InputNumber

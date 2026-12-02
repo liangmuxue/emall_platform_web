@@ -31,6 +31,16 @@ const routes: RouteRecordRaw[] = [
           title: '商品审核',
         },
       },
+      {
+        name: 'CatalogReviews',
+        path: 'reviews',
+        component: () => import('#/views/catalog/reviews.vue'),
+        meta: {
+          authority: ['audits'],
+          icon: 'lucide:message-square-off',
+          title: '评价处理',
+        },
+      },
     ],
   },
 ];

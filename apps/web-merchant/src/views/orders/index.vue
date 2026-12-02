@@ -35,6 +35,7 @@ type Order = {
   destinationAddress?: string;
   destinationName: string;
   destinationPhone?: string;
+  fulfillmentMode?: string;
   fulfillmentText: string;
   fullReductionAmount?: string;
   goods: string;
@@ -47,6 +48,7 @@ type Order = {
   payableAmount: string;
   pickupCodeText: string;
   pointAmount?: string;
+  proxyOrder?: boolean;
   pointsUsed?: number;
   remark?: string;
   status: string;
@@ -73,9 +75,10 @@ const columns: TableColumnsType<Order> = [
 ];
 
 const counts = computed(() => ({
-  paid: rows.value.filter((item) => item.status === 'PAID').length,
-  preparing: rows.value.filter((item) => item.status === 'PREPARING').length,
-  ready: rows.value.filter((item) => item.status === 'READY_PICKUP').length,
+  waitShip: rows.value.filter((item) => item.status === 'WAIT_SHIP').length,
+  shipping: rows.value.filter((item) => item.status === 'SHIPPING').length,
+  waitReceive: rows.value.filter((item) => item.status === 'WAIT_RECEIVE')
+    .length,
 }));
 
 const visible = computed(() =>
@@ -94,9 +97,9 @@ function usedText(amount?: string) {
 }
 
 function tone(status: string) {
-  if (status === 'PAID') return 'processing';
-  if (status === 'PREPARING') return 'warning';
-  if (status === 'READY_PICKUP') return 'success';
+  if (status === 'WAIT_SHIP') return 'processing';
+  if (status === 'SHIPPING') return 'warning';
+  if (status === 'WAIT_RECEIVE') return 'success';
   return 'default';
 }
 
@@ -124,11 +127,11 @@ async function openDetail(order: Order | Record<string, any>) {
 async function submit() {
   const order = detail.value;
   if (!order?.action) return;
-  const path = order.action === 'PREPARE' ? 'prepare' : 'ready';
+  const path = order.action === 'SHIP' ? 'ship' : 'arrive';
   acting.value = true;
   try {
     await requestClient.post(`/orders/${order.id}/${path}`);
-    message.success(order.action === 'PREPARE' ? '已开始备货' : '已生成取件码');
+    message.success(order.action === 'SHIP' ? '已发货' : '已进入待收货');
     detailOpen.value = false;
     await load();
   } finally {
@@ -141,48 +144,47 @@ onMounted(load);
 
 <template>
   <Page
-    description="待备货的订单先开始备货，备货完成生成取件码。顾客取货由自提点确认。"
-    title="备货与自提"
+    description="配送和自提都是待发货、配送中、待收货、已完成。提货码在自提订单进入待收货时生成。"
+    title="订单履约"
   >
     <div class="board">
       <button
         class="metric sale"
-        :class="{ on: filter === 'PAID' }"
+        :class="{ on: filter === 'WAIT_SHIP' }"
         type="button"
-        @click="filter = 'PAID'"
+        @click="filter = 'WAIT_SHIP'"
       >
-        <span>待备货</span>
-        <b>{{ counts.paid }}</b>
-        <small>顾客已支付，等待开始备货</small>
+        <span>待发货</span>
+        <b>{{ counts.waitShip }}</b>
+        <small>顾客已支付，等待发货</small>
       </button>
       <button
         class="metric warn"
-        :class="{ on: filter === 'PREPARING' }"
+        :class="{ on: filter === 'SHIPPING' }"
         type="button"
-        @click="filter = 'PREPARING'"
+        @click="filter = 'SHIPPING'"
       >
-        <span>备货中</span>
-        <b>{{ counts.preparing }}</b>
-        <small>备齐后生成取件码</small>
+        <span>配送中</span>
+        <b>{{ counts.shipping }}</b>
+        <small>送到后进入待收货</small>
       </button>
       <button
         class="metric pending"
-        :class="{ on: filter === 'READY_PICKUP' }"
+        :class="{ on: filter === 'WAIT_RECEIVE' }"
         type="button"
-        @click="filter = 'READY_PICKUP'"
+        @click="filter = 'WAIT_RECEIVE'"
       >
-        <span>待自提</span>
-        <b>{{ counts.ready }}</b>
-        <small>取件码已交给顾客，到店后由自提点确认</small>
+        <span>待收货</span>
+        <b>{{ counts.waitReceive }}</b>
+        <small>自提显示提货码，送货上门等顾客确认</small>
       </button>
       <Card class="panel">
         <div class="toolbar">
           <Radio.Group v-model:value="filter" button-style="solid">
             <Radio.Button value="ALL">全部</Radio.Button>
-            <Radio.Button value="PAID">待备货</Radio.Button>
-            <Radio.Button value="PREPARING">备货中</Radio.Button>
-            <Radio.Button value="READY_PICKUP">待自提</Radio.Button>
-            <Radio.Button value="PICKED_UP">已自提</Radio.Button>
+            <Radio.Button value="WAIT_SHIP">待发货</Radio.Button>
+            <Radio.Button value="SHIPPING">配送中</Radio.Button>
+            <Radio.Button value="WAIT_RECEIVE">待收货</Radio.Button>
             <Radio.Button value="COMPLETED">已完成</Radio.Button>
           </Radio.Group>
           <Button class="refresh" @click="load">刷新</Button>
@@ -204,7 +206,8 @@ onMounted(load);
             <template v-else-if="column.key === 'buyer'">
               <div class="buyer">
                 <b>{{ record.buyer }}</b>
-                <small>{{ record.mobile }}</small>
+                <small>{{ record.proxyOrder ? '代购 · ' : ''
+                  }}{{ record.mobile }}</small>
               </div>
             </template>
             <template v-else-if="column.key === 'point'">
@@ -271,7 +274,7 @@ onMounted(load);
           </section>
           <section class="goods-panel">
             <header>
-              <b>本次要备的商品</b>
+              <b>订单商品</b>
               <span>共 {{ detail.goodsQty }} 件</span>
             </header>
             <article
@@ -330,11 +333,15 @@ onMounted(load);
           </section>
         </div>
         <div class="sheet-foot">
-          <p v-if="detail.action === 'READY'">
-            确认后生成取件码，顾客凭码到店自提。
+          <p v-if="detail.action === 'SHIP'">
+            核对商品后发货，订单进入配送中。
           </p>
-          <p v-else-if="detail.action === 'PREPARE'">
-            核对商品和自提点后，再开始备货。
+          <p v-else-if="detail.action === 'ARRIVE'">
+            {{
+              detail.fulfillmentMode === 'SELF_PICKUP'
+                ? '进入待收货并生成提货码，顾客凭码到自提点核销。'
+                : '进入待收货，等顾客确认收货。'
+            }}
           </p>
           <p v-else>订单明细</p>
           <div>

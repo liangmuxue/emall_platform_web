@@ -18,7 +18,17 @@ const routes: RouteRecordRaw[] = [
         meta: {
           authority: ['orders'],
           icon: 'lucide:package-check',
-          title: '备货与自提',
+          title: '订单履约',
+        },
+      },
+      {
+        name: 'OrderReviews',
+        path: 'reviews',
+        component: () => import('#/views/orders/reviews.vue'),
+        meta: {
+          authority: ['orders'],
+          icon: 'lucide:message-square',
+          title: '用户评价',
         },
       },
       {

@@ -3,7 +3,7 @@ import type { RouteRecordRaw } from 'vue-router';
 const routes: RouteRecordRaw[] = [
   {
     meta: {
-      authority: ['org', 'org-roles', 'org-staff', 'accounts'],
+      authority: ['org', 'org-roles', 'org-staff', 'accounts', 'members'],
       icon: 'lucide:users',
       order: 5,
       title: '用户体系',
@@ -48,6 +48,16 @@ const routes: RouteRecordRaw[] = [
           authority: ['accounts'],
           icon: 'lucide:store',
           title: '商家账号',
+        },
+      },
+      {
+        name: 'MemberPoints',
+        path: '/members',
+        component: () => import('#/views/org/members.vue'),
+        meta: {
+          authority: ['members'],
+          icon: 'lucide:badge-percent',
+          title: '会员与积分',
         },
       },
     ],
