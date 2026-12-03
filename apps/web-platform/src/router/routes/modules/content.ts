@@ -14,11 +14,51 @@ const routes: RouteRecordRaw[] = [
       {
         name: 'ContentArticles',
         path: 'articles',
-        component: () => import('#/views/content/index.vue'),
+        redirect: '/content/videos',
         meta: {
           authority: ['rules'],
-          icon: 'lucide:clapperboard',
+          hideInMenu: true,
           title: '视频与活动',
+        },
+      },
+      {
+        name: 'ContentVideos',
+        path: 'videos',
+        component: () => import('#/views/content/videos.vue'),
+        meta: {
+          authority: ['rules'],
+          icon: 'lucide:video',
+          title: '科普视频',
+        },
+      },
+      {
+        name: 'ContentLives',
+        path: 'lives',
+        component: () => import('#/views/content/lives.vue'),
+        meta: {
+          authority: ['rules'],
+          icon: 'lucide:radio',
+          title: '直播',
+        },
+      },
+      {
+        name: 'ContentTopics',
+        path: 'topics',
+        component: () => import('#/views/content/topics.vue'),
+        meta: {
+          authority: ['rules'],
+          icon: 'lucide:layout-grid',
+          title: '专题',
+        },
+      },
+      {
+        name: 'ContentPoints',
+        path: 'points',
+        component: () => import('#/views/content/notices.vue'),
+        meta: {
+          authority: ['rules'],
+          icon: 'lucide:megaphone',
+          title: '通知公告',
         },
       },
     ],
