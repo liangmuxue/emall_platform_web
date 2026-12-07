@@ -42,7 +42,7 @@ describe('fileUploader', () => {
       expect.any(FormData),
       {
         headers: {
-          'Content-Type': 'multipart/form-data',
+          'Content-Type': false,
         },
       },
     );
@@ -74,7 +74,7 @@ describe('fileUploader', () => {
       expect.any(FormData),
       {
         headers: {
-          'Content-Type': 'multipart/form-data',
+          'Content-Type': false,
           'Custom-Header': 'value',
         },
       },
@@ -100,7 +100,7 @@ describe('fileUploader', () => {
       expect.any(FormData),
       {
         headers: {
-          'Content-Type': 'multipart/form-data',
+          'Content-Type': false,
           Authorization: false,
         },
       },
@@ -127,7 +127,7 @@ describe('fileUploader', () => {
     const call = (mockAxiosInstance.post as unknown as ReturnType<typeof vi.fn>)
       .mock.lastCall?.[2] as { headers: Record<string, unknown> };
     expect(call.headers).toEqual({
-      'Content-Type': 'multipart/form-data',
+      'Content-Type': false,
       'X-Custom': 'abc',
     });
     expect(
@@ -159,7 +159,7 @@ describe('fileUploader', () => {
     const call = (mockAxiosInstance.post as unknown as ReturnType<typeof vi.fn>)
       .mock.lastCall?.[2] as { headers: Record<string, unknown> };
     expect(call.headers).toEqual({
-      'Content-Type': 'multipart/form-data',
+      'Content-Type': false,
       Authorization: false,
       'X-Null': null,
       'X-Keep': 'value',
@@ -209,7 +209,7 @@ describe('fileUploader', () => {
     const call = (mockAxiosInstance.post as unknown as ReturnType<typeof vi.fn>)
       .mock.lastCall?.[2] as { headers: Record<string, unknown> };
     expect(call.headers).toEqual({
-      'Content-Type': 'multipart/form-data',
+      'Content-Type': false,
       Authorization: false,
       'X-Null': null,
       'X-Keep': 'value',

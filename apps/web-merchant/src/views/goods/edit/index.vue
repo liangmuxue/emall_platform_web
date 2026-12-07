@@ -26,6 +26,7 @@ import {
   TreeSelect,
 } from 'ant-design-vue';
 
+import { uploadMerchantImage } from '#/api/core/upload';
 import { requestClient } from '#/api/request';
 
 import ProductAssistant from './assistant.vue';
@@ -71,6 +72,8 @@ const shopName = ref('本店');
 const cutoff = ref('14:00');
 const soldCount = ref(0);
 const salesStatus = ref('');
+const albumFileRef = ref<HTMLInputElement>();
+const albumPickTarget = ref<'new' | number>('new');
 const detailRef = ref<HTMLElement>();
 const servicesRef = ref<HTMLElement>();
 const detailHtml = ref('');
@@ -128,9 +131,7 @@ const previewStock = computed(() =>
 const previewSold = computed(
   () => soldCount.value + (Number(form.fakeSold) || 0),
 );
-const previewImage = computed(
-  () => form.imageUrls[0] || lead.value?.imageUrl || '',
-);
+const previewImage = computed(() => form.imageUrls[0] || '');
 const columns = computed(() => {
   const base = [{ title: '规格商品', key: 'name', width: 280 }];
   if (form.specImages) base.push({ title: '规格图', key: 'image', width: 88 });
@@ -191,8 +192,25 @@ function categoryLabel(list: Category[], item: Category) {
   return names.join(' / ');
 }
 
+const uploadingCount = ref(0);
+const uploading = computed(() => uploadingCount.value > 0);
+
+function imageMimeOk(file: File) {
+  const type = (file.type || '').toLowerCase();
+  if (['image/jpeg', 'image/jpg', 'image/png', 'image/webp'].includes(type)) {
+    return true;
+  }
+  const name = file.name.toLowerCase();
+  return (
+    name.endsWith('.jpg') ||
+    name.endsWith('.jpeg') ||
+    name.endsWith('.png') ||
+    name.endsWith('.webp')
+  );
+}
+
 function checkImage(file: File) {
-  if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
+  if (!imageMimeOk(file)) {
     message.error('图片格式仅支持 JPG、PNG 或 WebP');
     return false;
   }
@@ -204,28 +222,44 @@ function checkImage(file: File) {
 }
 
 async function uploadFile(file: File) {
-  const result = await requestClient.upload<{ url: string }>(
-    '/uploads',
-    { file },
-    { timeout: 60_000 },
-  );
-  return result.url;
+  uploadingCount.value += 1;
+  try {
+    return await uploadMerchantImage(file);
+  } finally {
+    uploadingCount.value -= 1;
+  }
 }
 
-async function addAlbum(event: Event) {
-  const input = event.target as HTMLInputElement;
-  const file = input.files?.[0];
-  input.value = '';
-  if (!file || !checkImage(file) || form.imageUrls.length >= 5) return;
-  form.imageUrls.push(await uploadFile(file));
+function triggerAlbumPick(target: 'new' | number) {
+  albumPickTarget.value = target;
+  albumFileRef.value?.click();
 }
 
-async function replaceAlbum(index: number, event: Event) {
+async function onAlbumFileChange(event: Event) {
   const input = event.target as HTMLInputElement;
   const file = input.files?.[0];
   input.value = '';
   if (!file || !checkImage(file)) return;
-  form.imageUrls[index] = await uploadFile(file);
+  const target = albumPickTarget.value;
+  if (target === 'new' && form.imageUrls.length >= 5) return;
+  try {
+    const url = await uploadFile(file);
+    if (target === 'new') {
+      form.imageUrls.push(url);
+      message.success('图片已上传');
+    } else {
+      form.imageUrls[target] = url;
+      message.success('图片已更新');
+    }
+  } catch (error) {
+    message.error(
+      error instanceof Error ? error.message : '图片上传失败，请稍后重试',
+    );
+  }
+}
+
+function removeAlbum(index: number) {
+  form.imageUrls = form.imageUrls.filter((_, itemIndex) => itemIndex !== index);
 }
 
 async function uploadSpec(spec: Record<string, any> | Spec, event: Event) {
@@ -233,7 +267,14 @@ async function uploadSpec(spec: Record<string, any> | Spec, event: Event) {
   const file = input.files?.[0];
   input.value = '';
   if (!file || !checkImage(file)) return;
-  spec.imageUrl = await uploadFile(file);
+  try {
+    spec.imageUrl = await uploadFile(file);
+    message.success('规格图已上传');
+  } catch (error) {
+    message.error(
+      error instanceof Error ? error.message : '规格图上传失败，请稍后重试',
+    );
+  }
 }
 
 function addChild(parent: Record<string, any> | Spec) {
@@ -303,10 +344,16 @@ async function insertImage(editor: HTMLElement | undefined, event: Event) {
   const file = input.files?.[0];
   input.value = '';
   if (!file || !editor || !checkImage(file)) return;
-  const url = await uploadFile(file);
-  editor.focus();
-  document.execCommand('insertHTML', false, `<img src="${url}" alt="" />`);
-  syncEditors();
+  try {
+    const url = await uploadFile(file);
+    editor.focus();
+    document.execCommand('insertHTML', false, `<img src="${url}" alt="" />`);
+    syncEditors();
+  } catch (error) {
+    message.error(
+      error instanceof Error ? error.message : '详情图片上传失败，请稍后重试',
+    );
+  }
 }
 
 function htmlOf(editor: HTMLElement | undefined) {
@@ -574,6 +621,10 @@ function validateStep(index: number) {
       message.warning('请选择所属类目');
       return false;
     }
+    if (form.imageUrls.length === 0) {
+      message.warning('请至少上传 1 张商品主图');
+      return false;
+    }
     return true;
   }
   if (index !== 1) return true;
@@ -835,39 +886,48 @@ onBeforeUnmount(() => {
               <div class="field span-2">
                 <span>商品图片 <em>{{ form.imageUrls.length }}/5</em></span>
                 <div class="album">
+                  <input
+                    ref="albumFileRef"
+                    accept="image/jpeg,image/png,image/webp"
+                    aria-hidden="true"
+                    class="album-file"
+                    tabindex="-1"
+                    type="file"
+                    @change="onAlbumFileChange"
+                  />
                   <div
                     v-for="(url, index) in form.imageUrls"
                     :key="`${url}-${index}`"
-                    class="slot"
+                    class="slot filled"
+                    role="button"
+                    tabindex="0"
+                    @click="triggerAlbumPick(index)"
+                    @keydown.enter.prevent="triggerAlbumPick(index)"
                   >
                     <img :src="url" alt="" />
                     <b v-if="index === 0">主图</b>
                     <button
+                      class="del"
                       type="button"
-                      @click="form.imageUrls.splice(index, 1)"
+                      aria-label="删除图片"
+                      @click.stop.prevent="removeAlbum(index)"
                     >
                       ×
                     </button>
-                    <input
-                      accept="image/jpeg,image/png,image/webp"
-                      aria-label="更换商品图片"
-                      type="file"
-                      @change="replaceAlbum(index, $event)"
-                    />
                   </div>
-                  <label v-if="form.imageUrls.length < 5" class="slot empty">
-                    <input
-                      accept="image/jpeg,image/png,image/webp"
-                      aria-label="上传商品图片"
-                      type="file"
-                      @change="addAlbum"
-                    />
+                  <button
+                    v-if="form.imageUrls.length < 5"
+                    class="slot empty"
+                    type="button"
+                    @click="triggerAlbumPick('new')"
+                  >
                     <span>+</span>
                     <small>上传图片</small>
-                  </label>
+                  </button>
                 </div>
                 <p class="help">
                   第一张是列表封面。建议 1:1，JPG、PNG、WebP，单张不超过 5MB。
+                  <template v-if="uploading">（上传中…）</template>
                 </p>
               </div>
             </div>
@@ -1566,9 +1626,19 @@ onBeforeUnmount(() => {
 }
 
 .album {
+  position: relative;
   display: flex;
   flex-wrap: wrap;
   gap: 12px;
+}
+
+.album-file {
+  position: absolute;
+  width: 0;
+  height: 0;
+  overflow: hidden;
+  pointer-events: none;
+  opacity: 0;
 }
 
 .slot {
@@ -1580,6 +1650,11 @@ onBeforeUnmount(() => {
   border: 1px dashed hsl(var(--border));
   border-radius: 12px;
   transition: border-color 0.15s;
+}
+
+.slot.filled {
+  padding: 0;
+  cursor: pointer;
 }
 
 .slot:hover {
@@ -1605,7 +1680,7 @@ onBeforeUnmount(() => {
   border-radius: 999px;
 }
 
-.slot button {
+.slot .del {
   position: absolute;
   top: 6px;
   right: 6px;
@@ -1620,14 +1695,6 @@ onBeforeUnmount(() => {
   border-radius: 11px;
 }
 
-.slot input {
-  position: absolute;
-  inset: 0;
-  z-index: 1;
-  cursor: pointer;
-  opacity: 0;
-}
-
 .slot.empty {
   display: flex;
   flex-direction: column;
@@ -1635,6 +1702,7 @@ onBeforeUnmount(() => {
   justify-content: center;
   color: hsl(var(--muted-foreground));
   cursor: pointer;
+  background: transparent;
 }
 
 .slot.empty span {
@@ -1727,6 +1795,7 @@ onBeforeUnmount(() => {
 .photo input {
   position: absolute;
   inset: 0;
+  z-index: 2;
   cursor: pointer;
   opacity: 0;
 }

@@ -67,7 +67,8 @@ class FileUploader {
     const finalConfig: RequestClientConfig = {
       ...config,
       headers: {
-        'Content-Type': 'multipart/form-data',
+        // 让 axios 为 FormData 自动带上 boundary；手写 multipart/form-data 会导致 Spring 收不到 file
+        'Content-Type': false,
         ...normalizeHeaders(config?.headers),
       },
     };
