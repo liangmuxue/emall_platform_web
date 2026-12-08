@@ -1,7 +1,8 @@
 import { computed, ref } from 'vue';
-import { useRouter } from 'vue-router';
 
 import { preferences } from '@vben/preferences';
+
+import { useLayoutRouter } from '../resolve-layout-router';
 
 /**
  * 内容切换 loading：
@@ -12,7 +13,7 @@ import { preferences } from '@vben/preferences';
 function useContentSpinner() {
   const spinning = ref(false);
   const startTime = ref(0);
-  const router = useRouter();
+  const router = useLayoutRouter();
   if (!router?.beforeEach) {
     return { spinning };
   }

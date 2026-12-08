@@ -1,9 +1,9 @@
-import { useRouter } from 'vue-router';
-
 import { useTabbarStore } from '@vben/stores';
 
+import { useLayoutRouter } from './resolve-router';
+
 export function useRefresh() {
-  const router = useRouter();
+  const router = useLayoutRouter();
   const tabbarStore = useTabbarStore();
 
   async function refresh() {

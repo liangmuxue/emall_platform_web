@@ -3,12 +3,12 @@ import type { ComputedRef } from 'vue';
 import type { MenuRecordRaw } from '@vben/types';
 
 import { computed, ref, watch } from 'vue';
-import { useRoute } from 'vue-router';
 
 import { preferences } from '@vben/preferences';
 import { useAccessStore } from '@vben/stores';
 import { findRootMenuByPath } from '@vben/utils';
 
+import { useLayoutRoute } from '../resolve-layout-router';
 import { useNavigation } from './use-navigation';
 
 function useExtraMenu(useRootMenus?: ComputedRef<MenuRecordRaw[]>) {
@@ -21,7 +21,7 @@ function useExtraMenu(useRootMenus?: ComputedRef<MenuRecordRaw[]>) {
   const defaultSubMap = new Map<string, string>();
   const extraRootMenus = ref<MenuRecordRaw[]>([]);
   const lastMatchedRootPath = ref('');
-  const route = useRoute();
+  const route = useLayoutRoute();
   const extraMenus = ref<MenuRecordRaw[]>([]);
   const sidebarExtraVisible = ref<boolean>(false);
   const extraActiveMenu = ref('');

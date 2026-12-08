@@ -1,14 +1,14 @@
 <script setup lang="ts">
 import { computed, unref, watch } from 'vue';
-import { useRoute } from 'vue-router';
 
+import { useLayoutRoute } from '@vben/hooks';
 import { preferences } from '@vben/preferences';
 import { getTabKey, storeToRefs, useTabbarStore } from '@vben/stores';
 
 import { transformComponent, useLayoutHook } from '../hooks';
 import { getCachedTabKeys } from './cached-tab-keys';
 
-const route = useRoute();
+const route = useLayoutRoute();
 
 const tabbarStore = useTabbarStore();
 

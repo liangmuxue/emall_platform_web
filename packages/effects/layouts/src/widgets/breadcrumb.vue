@@ -4,8 +4,8 @@ import type { BreadcrumbStyleType } from '@vben/types';
 import type { IBreadcrumb } from '@vben-core/shadcn-ui';
 
 import { computed } from 'vue';
-import { useRoute, useRouter } from 'vue-router';
 
+import { useLayoutRoute, useLayoutRouter } from '@vben/hooks';
 import { $t } from '@vben/locales';
 
 import { VbenBreadcrumbView } from '@vben-core/shadcn-ui';
@@ -25,8 +25,8 @@ const props = withDefaults(defineProps<Props>(), {
   type: 'normal',
 });
 
-const route = useRoute();
-const router = useRouter();
+const route = useLayoutRoute();
+const router = useLayoutRouter();
 
 const breadcrumbs = computed((): IBreadcrumb[] => {
   const matched = resolveBreadcrumbMatches(route, (path) =>

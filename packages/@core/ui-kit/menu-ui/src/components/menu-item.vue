@@ -1,7 +1,14 @@
 <script lang="ts" setup>
 import type { MenuItemProps, MenuItemRegistered } from '../types';
 
-import { computed, onBeforeUnmount, onMounted, reactive, useSlots } from 'vue';
+import {
+  computed,
+  onBeforeUnmount,
+  onMounted,
+  reactive,
+  unref,
+  useSlots,
+} from 'vue';
 
 import { useNamespace } from '@vben-core/composables';
 import { VbenIcon, VbenTooltip } from '@vben-core/shadcn-ui';
@@ -29,7 +36,9 @@ const rootMenu = useMenuContext();
 const subMenu = useSubMenuContext();
 const { parentMenu, parentPaths } = useMenu();
 
-const active = computed(() => props.path === rootMenu?.activePath);
+const active = computed(
+  () => props.path === unref(rootMenu?.activePath as { value?: string }),
+);
 const menuIcon = computed(() =>
   active.value ? props.activeIcon || props.icon : props.icon,
 );

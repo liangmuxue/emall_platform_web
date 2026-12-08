@@ -7,6 +7,9 @@ async function getCommonConfig(): Promise<UserConfig> {
       reportCompressedSize: false,
       sourcemap: false,
     },
+    resolve: {
+      dedupe: ['pinia', 'vue', 'vue-router'],
+    },
   };
 }
 

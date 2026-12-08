@@ -1,6 +1,5 @@
 <script lang="ts" setup>
 import { computed } from 'vue';
-import { useRoute } from 'vue-router';
 
 import { useContentMaximize, useTabs } from '@vben/hooks';
 import { preferences } from '@vben/preferences';
@@ -13,6 +12,7 @@ import {
   TabsView,
 } from '@vben-core/tabs-ui';
 
+import { useLayoutRoute } from '../resolve-layout-router';
 import { useTabbar } from './use-tabbar';
 
 defineOptions({
@@ -21,7 +21,7 @@ defineOptions({
 
 defineProps<{ showIcon?: boolean; theme?: string }>();
 
-const route = useRoute();
+const route = useLayoutRoute();
 const tabbarStore = useTabbarStore();
 const { contentIsMaximize, toggleMaximize } = useContentMaximize();
 const { refreshTab, unpinTab } = useTabs();
@@ -36,6 +36,9 @@ const {
 
 const menus = computed(() => {
   const tab = tabbarStore.getTabByKey(currentActive.value);
+  if (!tab) {
+    return [];
+  }
   const menus = createContextMenus(tab);
   return menus.map((item) => {
     return {

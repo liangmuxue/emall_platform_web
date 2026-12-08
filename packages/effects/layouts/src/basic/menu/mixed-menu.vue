@@ -4,11 +4,12 @@ import type { MenuRecordRaw } from '@vben/types';
 import type { NormalMenuProps } from '@vben-core/menu-ui';
 
 import { onBeforeMount } from 'vue';
-import { useRoute } from 'vue-router';
 
 import { findMenuByPath } from '@vben/utils';
 
 import { NormalMenu } from '@vben-core/menu-ui';
+
+import { useLayoutRoute } from '../resolve-layout-router';
 
 interface Props extends NormalMenuProps {}
 
@@ -20,7 +21,7 @@ const emit = defineEmits<{
   select: [MenuRecordRaw];
 }>();
 
-const route = useRoute();
+const route = useLayoutRoute();
 
 onBeforeMount(() => {
   const menu = findMenuByPath(props.menus || [], route.path);

@@ -2,8 +2,8 @@
 import type { RouteLocationNormalized } from 'vue-router';
 
 import { computed, ref } from 'vue';
-import { useRoute } from 'vue-router';
 
+import { useLayoutRoute } from '@vben/hooks';
 import { preferences } from '@vben/preferences';
 import { useTabbarStore } from '@vben/stores';
 
@@ -13,7 +13,7 @@ defineOptions({ name: 'IFrameRouterView' });
 
 const spinningList = ref<boolean[]>([]);
 const tabbarStore = useTabbarStore();
-const route = useRoute();
+const route = useLayoutRoute();
 
 const enableTabbar = computed(() => preferences.tabbar.enable);
 

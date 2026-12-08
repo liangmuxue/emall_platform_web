@@ -3,10 +3,9 @@ import type { MenuRecordRaw } from '@vben/types';
 
 import type { MenuProps } from '@vben-core/menu-ui';
 
-import { useRoute } from 'vue-router';
-
 import { Menu } from '@vben-core/menu-ui';
 
+import { useLayoutRoute } from '../resolve-layout-router';
 import { useNavigation } from './use-navigation';
 
 interface Props extends MenuProps {
@@ -19,7 +18,7 @@ withDefaults(defineProps<Props>(), {
   menus: () => [],
 });
 
-const route = useRoute();
+const route = useLayoutRoute();
 const { navigation } = useNavigation();
 
 async function handleSelect(key: string) {

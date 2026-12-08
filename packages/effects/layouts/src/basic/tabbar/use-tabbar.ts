@@ -5,7 +5,6 @@ import type { TabDefinition } from '@vben/types';
 import type { IContextMenuItem } from '@vben-core/tabs-ui';
 
 import { computed, ref, watch } from 'vue';
-import { useRoute, useRouter } from 'vue-router';
 
 import { useContentMaximize, useTabs } from '@vben/hooks';
 import {
@@ -25,9 +24,11 @@ import { $t, useI18n } from '@vben/locales';
 import { getTabKey, useAccessStore, useTabbarStore } from '@vben/stores';
 import { filterTree } from '@vben/utils';
 
+import { useLayoutRoute, useLayoutRouter } from '../resolve-layout-router';
+
 export function useTabbar() {
-  const router = useRouter();
-  const route = useRoute();
+  const router = useLayoutRouter();
+  const route = useLayoutRoute();
   const accessStore = useAccessStore();
   const tabbarStore = useTabbarStore();
   const { contentIsMaximize, toggleMaximize } = useContentMaximize();
@@ -68,6 +69,9 @@ export function useTabbar() {
    * 初始化固定标签页
    */
   const initAffixTabs = () => {
+    if (!router) {
+      return;
+    }
     const affixTabs = filterTree(router.getRoutes(), (route) => {
       return !!route.meta?.affixTab;
     });
@@ -76,6 +80,9 @@ export function useTabbar() {
 
   // 点击tab,跳转路由
   const handleClick = (key: string) => {
+    if (!router) {
+      return;
+    }
     const { fullPath, path } = tabbarStore.getTabByKey(key);
     void router.push(fullPath || path);
   };
@@ -118,6 +125,9 @@ export function useTabbar() {
   );
 
   const createContextMenus = (tab: TabDefinition) => {
+    if (!tab) {
+      return [];
+    }
     const {
       disabledCloseAll,
       disabledCloseCurrent,

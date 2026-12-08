@@ -1,9 +1,9 @@
 import type { ComputedRef } from 'vue';
 import type { RouteLocationNormalized } from 'vue-router';
 
-import { useRoute, useRouter } from 'vue-router';
-
 import { getTabKey, useTabbarStore } from '@vben/stores';
+
+import { useLayoutRoute, useLayoutRouter } from './resolve-router';
 
 type TabIdentity = RouteLocationNormalized & { key?: string };
 
@@ -15,8 +15,8 @@ function getTabIdentityKey(tab: TabIdentity): string {
 }
 
 export function useTabs() {
-  const router = useRouter();
-  const route = useRoute();
+  const router = useLayoutRouter();
+  const route = useLayoutRoute();
   const tabbarStore = useTabbarStore();
 
   async function closeLeftTabs(tab?: RouteLocationNormalized) {

@@ -1,12 +1,21 @@
 import type { RouteRecordNormalized } from 'vue-router';
 
-import { useRouter } from 'vue-router';
-
 import { isHttpUrl, openRouteInNewWindow, openWindow } from '@vben/utils';
 
+import { useLayoutRouter } from '../resolve-layout-router';
+
+const noopNavigation = async () => {};
+
 function useNavigation() {
-  const router = useRouter();
+  const router = useLayoutRouter();
   const routeMetaMap = new Map<string, RouteRecordNormalized>();
+
+  if (!router) {
+    return {
+      navigation: noopNavigation,
+      willOpenedByWindow: () => false,
+    };
+  }
 
   // 初始化路由映射
   const initRouteMetaMap = () => {

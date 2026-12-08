@@ -1,18 +1,18 @@
 import type { MenuRecordRaw } from '@vben/types';
 
 import { computed, onBeforeMount, ref, watch } from 'vue';
-import { useRoute } from 'vue-router';
 
 import { preferences, usePreferences } from '@vben/preferences';
 import { useAccessStore } from '@vben/stores';
 import { findRootMenuByPath } from '@vben/utils';
 
+import { useLayoutRoute } from '../resolve-layout-router';
 import { useNavigation } from './use-navigation';
 
 function useMixedMenu() {
   const { navigation, willOpenedByWindow } = useNavigation();
   const accessStore = useAccessStore();
-  const route = useRoute();
+  const route = useLayoutRoute();
   const splitSideMenus = ref<MenuRecordRaw[]>([]);
   const rootMenuPath = ref<string>('');
   const mixedRootMenuPath = ref<string>('');
@@ -67,7 +67,7 @@ function useMixedMenu() {
    * 侧边菜单激活路径
    */
   const sidebarActive = computed(() => {
-    return (route?.meta?.activePath as string) ?? route.path;
+    return (route.meta?.activePath as string) ?? route.path;
   });
 
   /**
@@ -148,7 +148,7 @@ function useMixedMenu() {
   watch(
     () => route.path,
     (path) => {
-      const currentPath = route?.meta?.activePath ?? route?.meta?.link ?? path;
+      const currentPath = route.meta?.activePath ?? route.meta?.link ?? path;
       if (willOpenedByWindow(currentPath)) {
         return;
       }

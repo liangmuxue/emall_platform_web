@@ -1,9 +1,10 @@
 import type { Router } from 'vue-router';
 
 import { nextTick, onScopeDispose } from 'vue';
-import { useRouter } from 'vue-router';
 
 import { getLayoutScrollElement } from '@vben-core/shared/utils';
+
+import { useLayoutRouter } from './resolve-layout-router';
 
 type LayoutScrollRouter = Pick<Router, 'afterEach' | 'beforeEach'>;
 
@@ -32,7 +33,7 @@ function getHashTarget(scrollElement: HTMLElement, hash: string) {
 }
 
 export function useLayoutScroll(router?: LayoutScrollRouter) {
-  const resolvedRouter = router ?? useRouter();
+  const resolvedRouter = router ?? useLayoutRouter();
   if (!resolvedRouter?.beforeEach) {
     return;
   }

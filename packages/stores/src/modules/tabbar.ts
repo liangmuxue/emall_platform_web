@@ -468,6 +468,10 @@ export const useTabbarStore = defineStore('core-tabbar', {
      */
     setAffixTabs(tabs: RouteRecordNormalized[]) {
       for (const tab of tabs) {
+        if (!tab?.path) {
+          continue;
+        }
+        tab.meta = tab.meta ?? {};
         tab.meta.affixTab = true;
         this.addTab(routeToTab(tab));
       }
@@ -734,6 +738,9 @@ function isTabShown(tab: TabDefinition) {
  * @param tab
  */
 function getTabKey(tab: RouteLocationNormalized | RouteRecordNormalized) {
+  if (!tab) {
+    return '/';
+  }
   // 运行时传入的记录可能缺省 meta/query（测试与部分调用点给的是不完整对象），
   // 按可选视图解构，让解构默认值真正承担兜底职责。
   const {
