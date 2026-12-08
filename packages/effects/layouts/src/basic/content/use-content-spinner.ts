@@ -13,6 +13,9 @@ function useContentSpinner() {
   const spinning = ref(false);
   const startTime = ref(0);
   const router = useRouter();
+  if (!router?.beforeEach) {
+    return { spinning };
+  }
   const showDelay = 200; // 延迟显示时间：更快的导航不显示 loading
   const minShowTime = 500; // 最小显示时间
   const enableLoading = computed(() => preferences.transition.loading);

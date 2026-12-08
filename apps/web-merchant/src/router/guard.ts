@@ -1,5 +1,7 @@
 import type { RouteLocationNormalized, Router } from 'vue-router';
 
+import { nextTick } from 'vue';
+
 import { LOGIN_PATH } from '@vben/constants';
 import { preferences } from '@vben/preferences';
 import { useAccessStore, useUserStore } from '@vben/stores';
@@ -10,9 +12,8 @@ import { useAuthStore } from '#/store';
 
 import { generateAccess } from './access';
 
-/** 登录后首跳：优先 homePath，避免 login 页残留的 ?redirect=/dashboard 盖掉实际目标 */
-function resolveAccessRedirect(
-  router: Router,
+/** 登录后首跳路径（动态路由注入后使用 path 跳转，避免 resolve 时尚未匹配到页面） */
+function resolveAccessRedirectPath(
   from: RouteLocationNormalized,
   to: RouteLocationNormalized,
   homePath: string,
@@ -20,7 +21,7 @@ function resolveAccessRedirect(
   const defaultHome = preferences.app.defaultHomePath;
 
   if (from.name === 'Login' && to.path !== LOGIN_PATH) {
-    return router.resolve(to.fullPath);
+    return to.path;
   }
 
   let target = from.query.redirect
@@ -28,16 +29,12 @@ function resolveAccessRedirect(
     : '';
 
   if (!target) {
-    target = to.path === defaultHome ? homePath : to.fullPath;
+    target = to.path === defaultHome ? homePath : to.path;
   } else if (target === '/' || target === defaultHome) {
     target = homePath;
   }
 
-  const resolved = router.resolve(target);
-  if (resolved.name === 'FallbackNotFound') {
-    return router.resolve(homePath);
-  }
-  return resolved;
+  return target.startsWith('/') ? target : `/${target}`;
 }
 
 /**
@@ -142,8 +139,13 @@ function setupAccessGuard(router: Router) {
       (userInfo as { homePath?: string }).homePath ||
       preferences.app.defaultHomePath;
 
+    // 动态 addRoute 后等一轮 DOM/路由更新再导航，否则内容区可能匹配不到组件而空白
+    await nextTick();
+
+    const redirectPath = resolveAccessRedirectPath(from, to, homePath);
+
     return {
-      ...resolveAccessRedirect(router, from, to, homePath),
+      path: redirectPath,
       replace: true,
     };
   });

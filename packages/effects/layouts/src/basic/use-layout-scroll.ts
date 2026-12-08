@@ -31,12 +31,17 @@ function getHashTarget(scrollElement: HTMLElement, hash: string) {
   }
 }
 
-export function useLayoutScroll(router: LayoutScrollRouter = useRouter()) {
+export function useLayoutScroll(router?: LayoutScrollRouter) {
+  const resolvedRouter = router ?? useRouter();
+  if (!resolvedRouter?.beforeEach) {
+    return;
+  }
+
   const scrollPositions = new Map<number, number>();
   let currentHistoryPosition = getHistoryPosition();
   let isHistoryNavigation = false;
 
-  const removeBeforeGuard = router.beforeEach(() => {
+  const removeBeforeGuard = resolvedRouter.beforeEach(() => {
     const scrollElement = getLayoutScrollElement();
     if (scrollElement && currentHistoryPosition !== undefined) {
       scrollPositions.set(currentHistoryPosition, scrollElement.scrollTop);
@@ -49,34 +54,36 @@ export function useLayoutScroll(router: LayoutScrollRouter = useRouter()) {
       currentHistoryPosition !== nextHistoryPosition;
   });
 
-  const removeAfterHook = router.afterEach(async (to, _from, failure) => {
-    const nextHistoryPosition = getHistoryPosition();
+  const removeAfterHook = resolvedRouter.afterEach(
+    async (to, _from, failure) => {
+      const nextHistoryPosition = getHistoryPosition();
 
-    if (!failure) {
-      await nextTick();
-      const scrollElement = getLayoutScrollElement();
-      if (scrollElement) {
-        const savedPosition =
-          isHistoryNavigation && nextHistoryPosition !== undefined
-            ? scrollPositions.get(nextHistoryPosition)
-            : undefined;
+      if (!failure) {
+        await nextTick();
+        const scrollElement = getLayoutScrollElement();
+        if (scrollElement) {
+          const savedPosition =
+            isHistoryNavigation && nextHistoryPosition !== undefined
+              ? scrollPositions.get(nextHistoryPosition)
+              : undefined;
 
-        if (savedPosition === undefined) {
-          const hashTarget = getHashTarget(scrollElement, to.hash);
-          if (hashTarget) {
-            hashTarget.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          if (savedPosition === undefined) {
+            const hashTarget = getHashTarget(scrollElement, to.hash);
+            if (hashTarget) {
+              hashTarget.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            } else {
+              scrollElement.scrollTo({ top: 0 });
+            }
           } else {
-            scrollElement.scrollTo({ top: 0 });
+            scrollElement.scrollTo({ top: savedPosition });
           }
-        } else {
-          scrollElement.scrollTo({ top: savedPosition });
         }
       }
-    }
 
-    currentHistoryPosition = nextHistoryPosition;
-    isHistoryNavigation = false;
-  });
+      currentHistoryPosition = nextHistoryPosition;
+      isHistoryNavigation = false;
+    },
+  );
 
   onScopeDispose(() => {
     removeBeforeGuard();
