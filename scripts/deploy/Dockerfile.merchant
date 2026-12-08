@@ -4,13 +4,23 @@ ENV PNPM_HOME="/pnpm"
 ENV PATH="$PNPM_HOME:$PATH"
 ENV NODE_OPTIONS=--max-old-space-size=8192
 ENV CI=true
+ENV NPM_CONFIG_FETCH_TIMEOUT=900000
+ENV NPM_CONFIG_FETCH_RETRIES=5
 
 RUN npm i -g corepack
 
 WORKDIR /app
 COPY . /app
 
-RUN --mount=type=cache,id=pnpm,target=/pnpm/store pnpm install --frozen-lockfile
+RUN printf '%s\n' \
+    'registry=https://registry.npmmirror.com' \
+    'fetch-timeout=900000' \
+    'fetch-retries=5' \
+    'network-concurrency=6' \
+    >> .npmrc
+
+RUN --mount=type=cache,id=pnpm,target=/pnpm/store \
+    pnpm install --frozen-lockfile --filter @vben/web-merchant...
 RUN pnpm -F @vben/web-merchant run build
 
 FROM nginx:stable-alpine AS production

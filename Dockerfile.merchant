@@ -4,13 +4,25 @@ ENV PNPM_HOME="/pnpm"
 ENV PATH="$PNPM_HOME:$PATH"
 ENV NODE_OPTIONS=--max-old-space-size=8192
 ENV CI=true
+# 国内 ECS 拉 npm 慢、易超时：拉长超时、降低并发
+ENV NPM_CONFIG_FETCH_TIMEOUT=900000
+ENV NPM_CONFIG_FETCH_RETRIES=5
 
 RUN npm i -g corepack
 
 WORKDIR /app
 COPY . /app
 
-RUN --mount=type=cache,id=pnpm,target=/pnpm/store pnpm install --frozen-lockfile
+RUN printf '%s\n' \
+    'registry=https://registry.npmmirror.com' \
+    'fetch-timeout=900000' \
+    'fetch-retries=5' \
+    'network-concurrency=6' \
+    >> .npmrc
+
+# 只装商家端及其 workspace 依赖，避免安装 48 个子包的全部 dev 依赖导致超时
+RUN --mount=type=cache,id=pnpm,target=/pnpm/store \
+    pnpm install --frozen-lockfile --filter @vben/web-merchant...
 RUN pnpm -F @vben/web-merchant run build
 
 FROM nginx:stable-alpine AS production
