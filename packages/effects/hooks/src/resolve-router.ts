@@ -7,7 +7,7 @@ const emptyRoute: RouteLocationNormalizedLoaded = {
   fullPath: '/',
   hash: '',
   matched: [],
-  meta: {},
+  meta: { title: '' },
   name: undefined,
   params: {},
   path: '/',
