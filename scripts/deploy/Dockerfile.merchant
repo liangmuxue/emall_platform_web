@@ -6,8 +6,9 @@ ENV NODE_OPTIONS=--max-old-space-size=8192
 ENV CI=true
 ENV NPM_CONFIG_FETCH_TIMEOUT=900000
 ENV NPM_CONFIG_FETCH_RETRIES=5
+ENV COREPACK_NPM_REGISTRY=https://registry.npmmirror.com
 
-RUN npm i -g corepack
+RUN corepack enable && corepack prepare pnpm@11.16.0 --activate
 
 WORKDIR /app
 COPY . /app
@@ -19,8 +20,8 @@ RUN printf '%s\n' \
     'network-concurrency=6' \
     >> .npmrc
 
-RUN --mount=type=cache,id=pnpm,target=/pnpm/store \
-    pnpm install --frozen-lockfile --filter @vben/web-merchant...
+# 只装商家端及其 workspace 依赖。不用 BuildKit 缓存挂载，这台 Docker 没有 buildx。
+RUN pnpm install --frozen-lockfile --filter @vben/web-merchant...
 RUN pnpm -F @vben/web-merchant run build
 
 FROM nginx:stable-alpine AS production
