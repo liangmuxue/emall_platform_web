@@ -55,7 +55,10 @@ if ! command -v pnpm >/dev/null 2>&1; then
   corepack prepare pnpm@latest --activate
 fi
 export NPM_CONFIG_FETCH_TIMEOUT=900000
-pnpm -C "$REPO_DIR" install --frozen-lockfile --filter @vben/web-merchant...
+# 与 Dockerfile.merchant 相同：跳过会编译未安装包的根 postinstall。
+node -e "const fs=require('fs'); const f=process.argv[1]; const p=JSON.parse(fs.readFileSync(f,'utf8')); delete p.scripts.postinstall; fs.writeFileSync(f, JSON.stringify(p));" "$REPO_DIR/package.json"
+pnpm -C "$REPO_DIR" install --frozen-lockfile --filter "@vben/web-merchant..." --filter "@vben/vite-config..."
+pnpm -C "$REPO_DIR" -r --filter "@vben/web-merchant..." --filter "@vben/vite-config..." run --if-present stub
 pnpm -C "$REPO_DIR" -F @vben/web-merchant run build
 
 echo "==> 打包 Nginx 镜像（Dockerfile.merchant.static）"

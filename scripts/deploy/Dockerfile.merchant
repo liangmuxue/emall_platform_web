@@ -12,7 +12,6 @@ WORKDIR /app
 COPY . /app
 
 # pnpm 11 的 fetchTimeout 只认 pnpm-workspace.yaml，写进 .npmrc 不会生效，默认仍是 60 秒。
-# 镜像源单连接很慢时，大包会在 60 秒被掐断（error 23 / TimeoutError）。
 RUN printf '\n%s\n' \
     'fetchTimeout: 1200000' \
     'fetchRetries: 5' \
@@ -22,17 +21,14 @@ RUN printf '\n%s\n' \
     'storeDir: /pnpm/store' \
     >> pnpm-workspace.yaml
 
-# 同一层里重试：失败不会丢掉已经下好的包。缓存目录留给下次部署接着下。
+# 根目录 postinstall 会给仓库里每一个包跑 stub。过滤安装不会给未选中的包装 node_modules，node-utils 的 tsc 就会失败。
+RUN node -e "const fs=require('fs'); const p=JSON.parse(fs.readFileSync('package.json','utf8')); delete p.scripts.postinstall; fs.writeFileSync('package.json', JSON.stringify(p));"
+
+# 商家端加上 vite-config（及其依赖 node-utils）。缓存目录留给下次部署接着下。
 RUN --mount=type=cache,id=pnpm-merchant,target=/pnpm/store \
-    sh -c 'ok=0; \
-    for i in 1 2 3; do \
-      if pnpm install --frozen-lockfile --filter @vben/web-merchant...; then \
-        ok=1; break; \
-      fi; \
-      echo "pnpm install attempt $i failed, retrying"; \
-      sleep 15; \
-    done; \
-    test "$ok" = 1'
+    pnpm install --frozen-lockfile --filter "@vben/web-merchant..." --filter "@vben/vite-config..."
+
+RUN pnpm -r --filter "@vben/web-merchant..." --filter "@vben/vite-config..." run --if-present stub
 RUN pnpm -F @vben/web-merchant run build
 
 FROM nginx:stable-alpine AS production
