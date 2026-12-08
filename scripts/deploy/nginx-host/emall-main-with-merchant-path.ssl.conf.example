@@ -1,5 +1,6 @@
-# emall.ss-cas.com：API(8080) + 商家静态(8081) 同域路径
+# emall.ss-cas.com：API(8080) + 商家静态(8081) + 平台静态(8082)
 # 商家入口：https://emall.ss-cas.com/merchant/#/auth/login
+# 平台入口：https://emall.ss-cas.com/platform/#/auth/login
 # 当前 dist 资源为根路径 /js、/jse、/_app-config-*.js，需单独反代到 8081
 
 upstream emall_backend {
@@ -9,6 +10,11 @@ upstream emall_backend {
 
 upstream emall_merchant {
     server 127.0.0.1:8081;
+    keepalive 8;
+}
+
+upstream emall_platform {
+    server 127.0.0.1:8082;
     keepalive 8;
 }
 
@@ -45,6 +51,13 @@ server {
         proxy_http_version 1.1;
         proxy_set_header Host $host;
         proxy_pass http://emall_merchant/;
+    }
+
+    # 平台端资源都在 /platform/ 下，不要并进上面的 /js 规则。
+    location /platform/ {
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_pass http://emall_platform/;
     }
 
     location / {
