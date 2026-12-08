@@ -1,0 +1,10 @@
+# 在 server { listen 443 ssl; ... } 内 include 本片段（路径按你放置证书的位置改）
+ssl_certificate     /etc/nginx/ssl/emall/fullchain.pem;
+ssl_certificate_key /etc/nginx/ssl/emall/privkey.pem;
+
+ssl_session_timeout 1d;
+ssl_session_cache shared:SSL:10m;
+ssl_protocols TLSv1.2 TLSv1.3;
+ssl_prefer_server_ciphers off;
+
+# 若证书厂商提供了链文件，fullchain.pem 应已包含中间证书；勿把私钥提交到 Git

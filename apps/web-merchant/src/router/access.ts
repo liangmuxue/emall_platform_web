@@ -4,7 +4,6 @@ import type {
 } from '@vben/types';
 
 import { generateAccessible } from '@vben/access';
-import { preferences } from '@vben/preferences';
 
 import { message } from 'ant-design-vue';
 
@@ -22,7 +21,8 @@ async function generateAccess(options: GenerateMenuAndRoutesOptions) {
     IFrameView,
   };
 
-  return await generateAccessible(preferences.app.accessMode, {
+  // 商家端固定前端路由权限，避免用户偏好缓存里遗留 backend 去请求不存在的 /menu/all
+  return await generateAccessible('frontend', {
     ...options,
     fetchMenuListAsync: async () => {
       message.loading({
