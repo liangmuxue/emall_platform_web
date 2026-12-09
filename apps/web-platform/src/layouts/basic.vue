@@ -90,8 +90,8 @@ const menus = computed(() => [
     handler: () => {
       router.push({ name: 'Profile' });
     },
-    icon: 'lucide:user',
-    text: $t('page.auth.profile'),
+    icon: 'lucide:key-round',
+    text: '修改密码',
   },
   {
     handler: () => {

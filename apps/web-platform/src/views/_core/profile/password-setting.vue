@@ -5,7 +5,12 @@ import { computed } from 'vue';
 
 import { ProfilePasswordSetting, z } from '@vben/common-ui';
 
-import { message } from 'ant-design-vue';
+import { notification } from 'ant-design-vue';
+
+import { changePasswordApi } from '#/api';
+import { useAuthStore } from '#/store';
+
+const authStore = useAuthStore();
 
 const formSchema = computed((): VbenFormSchema[] => {
   return [
@@ -16,6 +21,7 @@ const formSchema = computed((): VbenFormSchema[] => {
       componentProps: {
         placeholder: '请输入旧密码',
       },
+      rules: z.string().min(1, { message: '请输入旧密码' }),
     },
     {
       fieldName: 'newPassword',
@@ -25,6 +31,7 @@ const formSchema = computed((): VbenFormSchema[] => {
         passwordStrength: true,
         placeholder: '请输入新密码',
       },
+      rules: z.string().min(6, { message: '新密码至少 6 位' }),
     },
     {
       fieldName: 'confirmPassword',
@@ -50,8 +57,17 @@ const formSchema = computed((): VbenFormSchema[] => {
   ];
 });
 
-function handleSubmit() {
-  message.success('密码修改成功');
+async function handleSubmit(values: Record<string, string>) {
+  await changePasswordApi({
+    oldPassword: values.oldPassword,
+    newPassword: values.newPassword,
+  });
+  notification.success({
+    description: '请用新密码重新登录',
+    duration: 3,
+    message: '密码已修改',
+  });
+  await authStore.logout(false);
 }
 </script>
 <template>
