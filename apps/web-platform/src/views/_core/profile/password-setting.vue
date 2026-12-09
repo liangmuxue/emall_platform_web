@@ -58,9 +58,12 @@ const formSchema = computed((): VbenFormSchema[] => {
 });
 
 async function handleSubmit(values: Record<string, string>) {
+  const oldPassword = values.oldPassword;
+  const newPassword = values.newPassword;
+  if (!oldPassword || !newPassword) return;
   await changePasswordApi({
-    oldPassword: values.oldPassword,
-    newPassword: values.newPassword,
+    oldPassword,
+    newPassword,
   });
   notification.success({
     description: '请用新密码重新登录',
