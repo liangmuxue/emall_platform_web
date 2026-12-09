@@ -72,12 +72,18 @@ const shopName = ref('本店');
 const cutoff = ref('14:00');
 const soldCount = ref(0);
 const salesStatus = ref('');
+const DETAIL_LIMIT = 20;
 const albumFileRef = ref<HTMLInputElement>();
 const albumPickTarget = ref<'new' | number>('new');
-const detailRef = ref<HTMLElement>();
+const detailFileRef = ref<HTMLInputElement>();
+const detailPickTarget = ref<'append' | number>('append');
 const servicesRef = ref<HTMLElement>();
+const detailImages = ref<string[]>([]);
+const detailBaseline = ref('');
+const detailTouched = ref(false);
 const detailHtml = ref('');
 const servicesHtml = ref('');
+let detailDragIndex = -1;
 const form = reactive({
   categoryId: undefined as number | undefined,
   fakeSold: undefined as number | undefined,
@@ -328,6 +334,158 @@ function removeSpec(key: string) {
   }
 }
 
+function detailImageUrls(html: string) {
+  const urls: string[] = [];
+  const pattern = /<img\b[^>]*?\ssrc\s*=\s*["']([^"']+)["']/gi;
+  let match: null | RegExpExecArray;
+  while ((match = pattern.exec(html))) {
+    const url = match[1]?.trim();
+    if (url) urls.push(url);
+  }
+  return urls;
+}
+
+function detailHasText(html: string) {
+  return (
+    html
+      .replaceAll(/<[^>]+>/g, '')
+      .replaceAll('&nbsp;', ' ')
+      .trim().length > 0
+  );
+}
+
+function detailMarkup(urls: string[]) {
+  return urls
+    .map((url) => {
+      const src = url.replaceAll('&', '&amp;').replaceAll('"', '&quot;');
+      return `<p><img src="${src}" alt=""></p>`;
+    })
+    .join('');
+}
+
+function refreshDetailPreview() {
+  detailHtml.value = detailTouched.value
+    ? detailMarkup(detailImages.value)
+    : detailBaseline.value;
+}
+
+function loadDetail(html: string) {
+  detailBaseline.value = html;
+  detailImages.value = detailImageUrls(html);
+  detailTouched.value = false;
+  refreshDetailPreview();
+}
+
+function markDetail(urls: string[]) {
+  detailImages.value = urls.slice(0, DETAIL_LIMIT);
+  detailTouched.value = true;
+  refreshDetailPreview();
+}
+
+function savedDetail() {
+  if (!detailTouched.value) return detailBaseline.value;
+  return detailMarkup(detailImages.value);
+}
+
+const detailKeepsText = computed(
+  () => !detailTouched.value && detailHasText(detailBaseline.value),
+);
+const detailPreviewShots = computed(() => {
+  const html = detailTouched.value
+    ? detailMarkup(detailImages.value)
+    : detailBaseline.value;
+  return detailImageUrls(html).length > 0 && !detailHasText(html);
+});
+
+function triggerDetailPick(target: 'append' | number) {
+  if (target === 'append' && detailImages.value.length >= DETAIL_LIMIT) return;
+  detailPickTarget.value = target;
+  const input = detailFileRef.value;
+  if (!input) return;
+  input.multiple = target === 'append';
+  input.click();
+}
+
+async function onDetailFiles(event: Event) {
+  const input = event.target as HTMLInputElement;
+  const files = [...(input.files || [])];
+  input.value = '';
+  if (files.length === 0) return;
+  const target = detailPickTarget.value;
+  if (target !== 'append') {
+    const file = files[0];
+    if (!file || !checkImage(file)) return;
+    try {
+      const url = await uploadFile(file);
+      const next = [...detailImages.value];
+      next[target] = url;
+      markDetail(next);
+      message.success('详情图已更新');
+    } catch (error) {
+      message.error(
+        error instanceof Error ? error.message : '详情图上传失败，请稍后重试',
+      );
+    }
+    return;
+  }
+  const room = DETAIL_LIMIT - detailImages.value.length;
+  if (room <= 0) {
+    message.warning(`详情图最多 ${DETAIL_LIMIT} 张`);
+    return;
+  }
+  const batch = files.slice(0, room);
+  if (files.length > room) {
+    message.warning(`详情图最多 ${DETAIL_LIMIT} 张，多出的没有上传`);
+  }
+  const next = [...detailImages.value];
+  let added = 0;
+  for (const file of batch) {
+    if (!checkImage(file)) continue;
+    try {
+      next.push(await uploadFile(file));
+      added += 1;
+    } catch (error) {
+      message.error(
+        error instanceof Error ? error.message : '详情图上传失败，请稍后重试',
+      );
+    }
+  }
+  if (!added) return;
+  markDetail(next);
+  message.success(added > 1 ? `已上传 ${added} 张详情图` : '详情图已上传');
+}
+
+function removeDetail(index: number) {
+  markDetail(detailImages.value.filter((_, itemIndex) => itemIndex !== index));
+}
+
+function moveDetail(index: number, step: number) {
+  const nextIndex = index + step;
+  if (nextIndex < 0 || nextIndex >= detailImages.value.length) return;
+  const next = [...detailImages.value];
+  const [item] = next.splice(index, 1);
+  if (!item) return;
+  next.splice(nextIndex, 0, item);
+  markDetail(next);
+}
+
+function onDetailDragStart(index: number, event: DragEvent) {
+  detailDragIndex = index;
+  event.dataTransfer?.setData('text/plain', String(index));
+  if (event.dataTransfer) event.dataTransfer.effectAllowed = 'move';
+}
+
+function onDetailDrop(index: number) {
+  const from = detailDragIndex;
+  detailDragIndex = -1;
+  if (from < 0 || from === index) return;
+  const next = [...detailImages.value];
+  const [item] = next.splice(from, 1);
+  if (!item) return;
+  next.splice(index, 0, item);
+  markDetail(next);
+}
+
 function runCommand(
   editor: HTMLElement | undefined,
   command: string,
@@ -364,7 +522,6 @@ function htmlOf(editor: HTMLElement | undefined) {
 }
 
 function syncEditors() {
-  detailHtml.value = htmlOf(detailRef.value);
   servicesHtml.value = htmlOf(servicesRef.value);
 }
 
@@ -454,8 +611,8 @@ async function loadProduct(id: string) {
     memberPrice: sku.memberPrice || undefined,
     parentKey: sku.parentKey || '',
   }));
+  loadDetail(product.detail || '');
   await nextTick();
-  if (detailRef.value) detailRef.value.innerHTML = product.detail || '';
   if (servicesRef.value) servicesRef.value.innerHTML = product.services || '';
   syncEditors();
 }
@@ -490,7 +647,10 @@ function assistantDraft() {
       memberPrice: spec.memberPrice ?? null,
       stock: spec.stock ?? null,
     })),
-    detail: (detailRef.value?.innerText || '').slice(0, 1500),
+    detail:
+      detailImages.value.length > 0
+        ? `已有详情图 ${detailImages.value.length} 张`
+        : '',
     services: (servicesRef.value?.innerText || '').slice(0, 800),
   };
 }
@@ -558,12 +718,13 @@ function applyAssistant(product: Record<string, any>) {
     });
     form.specs = next;
   }
-  if (
-    product.detail !== undefined &&
-    product.detail !== null &&
-    detailRef.value
-  )
-    detailRef.value.innerHTML = String(product.detail);
+  if (product.detail !== undefined && product.detail !== null) {
+    const images = detailImageUrls(String(product.detail)).slice(
+      0,
+      DETAIL_LIMIT,
+    );
+    if (images.length > 0) markDetail(images);
+  }
   if (
     product.services !== undefined &&
     product.services !== null &&
@@ -577,7 +738,7 @@ function applyAssistant(product: Record<string, any>) {
 function payload() {
   return {
     categoryId: form.categoryId,
-    detail: htmlOf(detailRef.value),
+    detail: savedDetail(),
     fakeSold: form.fakeSold || 0,
     imageUrls: form.imageUrls,
     isHomeRecommend: form.isHomeRecommend,
@@ -681,12 +842,9 @@ async function startNewProduct() {
   reached.value = 0;
   salesStatus.value = '';
   soldCount.value = 0;
-  detailHtml.value = '';
+  loadDetail('');
   servicesHtml.value = '';
   await nextTick();
-  if (detailRef.value) {
-    detailRef.value.innerHTML = '<p>商品经严格筛选，支持到店自提。</p>';
-  }
   if (servicesRef.value) {
     servicesRef.value.innerHTML =
       '<ul><li>100%正品保证</li><li>精挑细选</li><li>售后无忧</li></ul>';
@@ -1069,114 +1227,85 @@ onBeforeUnmount(() => {
           </Card>
 
           <Card v-show="step === 2" class="section" title="图文详情">
-            <p class="hint">商品介绍和服务承诺支持图文排版，对所有规格共用</p>
+            <p class="hint">
+              商品详情只放图片，服务承诺仍是一段文字，对所有规格共用
+            </p>
             <div class="stack">
               <div class="field">
-                <span>商品介绍</span>
-                <div class="rich">
-                  <div class="toolbar">
-                    <Button
-                      size="small"
-                      @mousedown.prevent="runCommand(detailRef, 'bold')"
-                    >
-                      <b>B</b>
-                    </Button>
-                    <Button
-                      size="small"
-                      @mousedown.prevent="runCommand(detailRef, 'italic')"
-                    >
-                      <i>I</i>
-                    </Button>
-                    <Button
-                      size="small"
-                      @mousedown.prevent="runCommand(detailRef, 'underline')"
-                    >
-                      <u>U</u>
-                    </Button>
-                    <Button
-                      size="small"
-                      @mousedown.prevent="
-                        runCommand(detailRef, 'strikeThrough')
-                      "
-                    >
-                      <s>S</s>
-                    </Button>
-                    <Button
-                      size="small"
-                      @mousedown.prevent="
-                        runCommand(detailRef, 'formatBlock', '<h3>')
-                      "
-                    >
-                      标题
-                    </Button>
-                    <Button
-                      size="small"
-                      @mousedown.prevent="
-                        runCommand(detailRef, 'formatBlock', '<p>')
-                      "
-                    >
-                      正文
-                    </Button>
-                    <Button
-                      size="small"
-                      @mousedown.prevent="
-                        runCommand(detailRef, 'insertUnorderedList')
-                      "
-                    >
-                      列表
-                    </Button>
-                    <Button
-                      size="small"
-                      @mousedown.prevent="
-                        runCommand(detailRef, 'insertOrderedList')
-                      "
-                    >
-                      序号
-                    </Button>
-                    <Button
-                      size="small"
-                      @mousedown.prevent="runCommand(detailRef, 'justifyLeft')"
-                    >
-                      左
-                    </Button>
-                    <Button
-                      size="small"
-                      @mousedown.prevent="
-                        runCommand(detailRef, 'justifyCenter')
-                      "
-                    >
-                      中
-                    </Button>
-                    <input
-                      aria-label="文字颜色"
-                      type="color"
-                      value="#263449"
-                      @input="paint(detailRef, $event)"
-                    />
-                    <label class="tool">
-                      图片
-                      <input
-                        accept="image/jpeg,image/png,image/webp"
-                        type="file"
-                        @change="insertImage(detailRef, $event)"
-                      />
-                    </label>
-                    <Button
-                      size="small"
-                      @mousedown.prevent="runCommand(detailRef, 'removeFormat')"
-                    >
-                      清除
-                    </Button>
-                  </div>
+                <span>商品详情
+                  <em>{{ detailImages.length }}/{{ DETAIL_LIMIT }}</em></span>
+                <input
+                  ref="detailFileRef"
+                  accept="image/jpeg,image/png,image/webp"
+                  aria-hidden="true"
+                  class="album-file"
+                  tabindex="-1"
+                  type="file"
+                  @change="onDetailFiles"
+                />
+                <div class="detail-list">
                   <div
-                    ref="detailRef"
-                    class="body"
-                    contenteditable="true"
-                    data-placeholder="介绍产地、口感、储存和食用方式，可加粗、分段或插入图片。"
-                    @input="syncEditors"
-                  ></div>
+                    v-for="(url, index) in detailImages"
+                    :key="`${url}-${index}`"
+                    class="detail-row"
+                    @dragover.prevent
+                    @drop.prevent="onDetailDrop(index)"
+                  >
+                    <button
+                      class="detail-no"
+                      type="button"
+                      draggable="true"
+                      aria-label="拖动排序"
+                      @dragstart="onDetailDragStart(index, $event)"
+                    >
+                      {{ index + 1 }}
+                    </button>
+                    <button
+                      class="detail-pic"
+                      type="button"
+                      @click="triggerDetailPick(index)"
+                    >
+                      <img :src="url" alt="" draggable="false" />
+                    </button>
+                    <div class="detail-ops">
+                      <button
+                        type="button"
+                        :disabled="index === 0"
+                        @click="moveDetail(index, -1)"
+                      >
+                        上移
+                      </button>
+                      <button
+                        type="button"
+                        :disabled="index === detailImages.length - 1"
+                        @click="moveDetail(index, 1)"
+                      >
+                        下移
+                      </button>
+                      <button type="button" @click="removeDetail(index)">
+                        删除
+                      </button>
+                    </div>
+                  </div>
+                  <button
+                    v-if="detailImages.length < DETAIL_LIMIT"
+                    class="detail-add"
+                    type="button"
+                    @click="triggerDetailPick('append')"
+                  >
+                    <span>+</span>
+                    <small>上传详情图，可多选</small>
+                  </button>
                 </div>
-                <p class="help">顾客在商品详情里按这里的排版查看。</p>
+                <p v-if="detailKeepsText" class="help">
+                  这段详情里还有原来的文字，顾客现在仍能看到。调整图片并保存后，只保留图片。
+                </p>
+                <p class="help">
+                  建议宽度 750
+                  像素。文字、参数和资质先做成图片，再按从上到下的顺序上传。顾客看到的详情会把这些图无缝拼成一条。拖动序号或点上移、下移调整顺序。JPG、PNG、WebP，单张不超过
+                  5MB。
+                  <template v-if="uploading">（上传中…）</template>
+                </p>
               </div>
               <div class="field">
                 <span>服务承诺</span>
@@ -1309,14 +1438,17 @@ onBeforeUnmount(() => {
                       </div>
                       <p>{{ shopName }} · 商品备货后会短信通知</p>
                     </div>
-                    <div class="card">
+                    <div class="card" :class="{ flat: detailPreviewShots }">
                       <div class="row">
-                        <b>商品介绍</b><span>品质信息</span>
+                        <b>商品详情</b><span>品质信息</span>
                       </div>
                       <div
+                        v-if="detailHtml"
                         class="detail"
-                        v-html="detailHtml || '暂未填写'"
+                        :class="{ shots: detailPreviewShots }"
+                        v-html="detailHtml"
                       ></div>
+                      <div v-else class="muted">暂未填写</div>
                       <div class="points">
                         <span>精心分拣</span><span>规范包装</span><span>售后有保障</span>
                       </div>
@@ -1713,6 +1845,98 @@ onBeforeUnmount(() => {
 
 .slot.empty small {
   font-size: 12px;
+}
+
+.detail-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.detail-row {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  padding: 8px;
+  background: hsl(var(--accent) / 35%);
+  border: 1px solid hsl(var(--border));
+  border-radius: 12px;
+}
+
+.detail-no {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  font-weight: 700;
+  color: hsl(var(--foreground));
+  cursor: grab;
+  background: hsl(var(--card));
+  border: 1px solid hsl(var(--border));
+  border-radius: 10px;
+}
+
+.detail-pic {
+  flex: none;
+  width: 168px;
+  height: 72px;
+  padding: 0;
+  overflow: hidden;
+  cursor: pointer;
+  background: hsl(var(--card));
+  border: 1px solid hsl(var(--border));
+  border-radius: 8px;
+}
+
+.detail-pic img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.detail-ops {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.detail-ops button {
+  padding: 0;
+  color: hsl(var(--primary));
+  cursor: pointer;
+  background: transparent;
+  border: 0;
+}
+
+.detail-ops button:disabled {
+  color: hsl(var(--muted-foreground));
+  cursor: default;
+}
+
+.detail-add {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  justify-content: center;
+  height: 72px;
+  color: hsl(var(--muted-foreground));
+  cursor: pointer;
+  background: transparent;
+  border: 1px dashed hsl(var(--border));
+  border-radius: 12px;
+}
+
+.detail-add span {
+  font-size: 24px;
+  line-height: 1;
+  color: hsl(var(--primary));
+}
+
+.detail-add small {
+  font-size: 13px;
 }
 
 .option-line {
@@ -2197,6 +2421,33 @@ onBeforeUnmount(() => {
 
 .detail :deep(img) {
   max-width: 100%;
+}
+
+.detail.shots :deep(p) {
+  margin: 0;
+}
+
+.detail.shots :deep(img) {
+  display: block;
+  width: 100%;
+  margin: 0;
+}
+
+.card.flat {
+  padding-right: 0;
+  padding-bottom: 0;
+  padding-left: 0;
+  overflow: hidden;
+}
+
+.card.flat .row,
+.card.flat .points {
+  padding-right: 12px;
+  padding-left: 12px;
+}
+
+.card.flat .points {
+  padding-bottom: 11px;
 }
 
 .row b {
