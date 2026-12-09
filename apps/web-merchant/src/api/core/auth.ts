@@ -47,6 +47,13 @@ export async function logoutApi() {
   });
 }
 
+export async function changePasswordApi(data: {
+  newPassword: string;
+  oldPassword: string;
+}) {
+  return requestClient.post('/auth/password', data);
+}
+
 /**
  * 获取用户权限码
  */
