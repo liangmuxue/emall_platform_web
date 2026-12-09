@@ -4,7 +4,7 @@ import type { NotificationItem } from '@vben/layouts';
 import { computed, ref, watch } from 'vue';
 import { useRouter } from 'vue-router';
 
-import { AuthenticationLoginExpiredModal } from '@vben/common-ui';
+import { AuthenticationLoginExpiredModal, useVbenModal } from '@vben/common-ui';
 import { VBEN_DOC_URL, VBEN_GITHUB_URL } from '@vben/constants';
 import { useWatermark } from '@vben/hooks';
 import { BookOpenText, CircleHelp, SvgGithubIcon } from '@vben/icons';
@@ -21,6 +21,8 @@ import { openWindow } from '@vben/utils';
 import { $t } from '#/locales';
 import { useAuthStore } from '#/store';
 import LoginForm from '#/views/_core/authentication/login.vue';
+import { changePasswordOpenTick } from '#/views/_core/profile/open';
+import ChangePasswordModal from '#/views/_core/profile/password-setting.vue';
 
 const notifications = ref<NotificationItem[]>([
   {
@@ -85,10 +87,20 @@ const showDot = computed(() =>
   notifications.value.some((item) => !item.isRead),
 );
 
+const [ChangePasswordModalHost, changePasswordModalApi] = useVbenModal({
+  connectedComponent: ChangePasswordModal,
+});
+
+watch(changePasswordOpenTick, (tick) => {
+  if (tick > 0) {
+    changePasswordModalApi.open();
+  }
+});
+
 const menus = computed(() => [
   {
     handler: () => {
-      router.push({ name: 'Profile' });
+      changePasswordModalApi.open();
     },
     icon: 'lucide:key-round',
     text: '修改密码',
@@ -253,6 +265,7 @@ watch(
       >
         <LoginForm />
       </AuthenticationLoginExpiredModal>
+      <ChangePasswordModalHost />
     </template>
     <template #lock-screen>
       <LockScreen :avatar @to-login="handleLogout" />

@@ -7,6 +7,7 @@ const routes: RouteRecordRaw[] = [
     component: () => import('#/views/_core/profile/index.vue'),
     meta: {
       hideInMenu: true,
+      hideInTab: true,
       title: '修改密码',
     },
   },

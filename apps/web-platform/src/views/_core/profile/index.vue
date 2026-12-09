@@ -1,31 +1,23 @@
 <script setup lang="ts">
-import { ref } from 'vue';
+import { onMounted } from 'vue';
+import { useRouter } from 'vue-router';
 
-import { Profile } from '@vben/common-ui';
-import { useUserStore } from '@vben/stores';
+import { useTabbarStore } from '@vben/stores';
 
-import ProfilePasswordSetting from './password-setting.vue';
+import { openChangePassword } from './open';
 
-const userStore = useUserStore();
+const router = useRouter();
+const tabbarStore = useTabbarStore();
 
-const tabsValue = ref('password');
-
-const tabs = ref([
-  {
-    label: '修改密码',
-    value: 'password',
-  },
-]);
+onMounted(async () => {
+  openChangePassword();
+  const current = router.currentRoute.value.fullPath;
+  await tabbarStore.closeTabByKey(current, router);
+  if (router.currentRoute.value.path === '/profile') {
+    await router.replace('/dashboard/analytics');
+  }
+});
 </script>
 <template>
-  <Profile
-    v-model:model-value="tabsValue"
-    title="修改密码"
-    :user-info="userStore.userInfo"
-    :tabs="tabs"
-  >
-    <template #content>
-      <ProfilePasswordSetting />
-    </template>
-  </Profile>
+  <span class="hidden"></span>
 </template>
