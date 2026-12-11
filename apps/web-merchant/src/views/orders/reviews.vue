@@ -37,6 +37,13 @@ function scoreLine(row: Review) {
   return row.scores || '—';
 }
 
+function statusColor(status: string) {
+  if (status === 'PENDING') return 'processing';
+  if (status === 'VISIBLE') return 'success';
+  if (status === 'REJECTED') return 'error';
+  return 'default';
+}
+
 async function load() {
   loading.value = true;
   try {
@@ -50,7 +57,10 @@ onMounted(load);
 </script>
 
 <template>
-  <Page description="只能查看评价，不能修改，也不能扣积分。" title="用户评价">
+  <Page
+    description="新评价要等平台审核通过后，才会出现在商品页。"
+    title="用户评价"
+  >
     <Card>
       <Table
         :columns="columns"
@@ -64,7 +74,7 @@ onMounted(load);
             {{ scoreLine(record as Review) }}
           </template>
           <template v-else-if="column.key === 'status'">
-            <Tag :color="record.status === 'HIDDEN' ? 'default' : 'success'">
+            <Tag :color="statusColor((record as Review).status)">
               {{ record.statusName }}
             </Tag>
           </template>
