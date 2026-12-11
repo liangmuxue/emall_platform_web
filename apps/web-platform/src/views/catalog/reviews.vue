@@ -16,6 +16,7 @@ type Review = {
   memberName: string;
   orderNo: string;
   productName: string;
+  scores?: string;
   status: string;
   statusName: string;
 };
@@ -27,9 +28,14 @@ const columns: TableColumnsType<Review> = [
   { title: '商品', dataIndex: 'productName' },
   { title: '会员', dataIndex: 'memberName', width: 120 },
   { title: '评价', dataIndex: 'content' },
+  { title: '评分', key: 'scores', width: 220 },
   { title: '状态', key: 'status', width: 100 },
   { title: '操作', key: 'action', width: 120 },
 ];
+
+function scoreLine(row: Review) {
+  return row.scores || '—';
+}
 
 async function load() {
   loading.value = true;
@@ -63,7 +69,10 @@ onMounted(load);
         row-key="id"
       >
         <template #bodyCell="{ column, record }">
-          <template v-if="column.key === 'status'">
+          <template v-if="column.key === 'scores'">
+            {{ scoreLine(record as Review) }}
+          </template>
+          <template v-else-if="column.key === 'status'">
             <Tag :color="record.status === 'HIDDEN' ? 'default' : 'success'">
               {{ record.statusName }}
             </Tag>
