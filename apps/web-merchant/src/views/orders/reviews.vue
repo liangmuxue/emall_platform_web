@@ -18,6 +18,13 @@ import {
 
 import { requestClient } from '#/api/request';
 
+type PendingReply = {
+  content: string;
+  createdAt: string;
+  id: number;
+  memberName: string;
+};
+
 type Review = {
   content: string;
   createdAt: string;
@@ -25,6 +32,7 @@ type Review = {
   images?: string[];
   memberName: string;
   orderNo: string;
+  pendingReplies?: PendingReply[];
   productName: string;
   reply?: string;
   scores?: string;
@@ -35,6 +43,7 @@ type Review = {
 const rows = ref<Review[]>([]);
 const loading = ref(false);
 const open = ref(false);
+const replyOpen = ref(false);
 const deciding = ref(false);
 const current = ref<Review>();
 const reply = ref('');
@@ -46,7 +55,7 @@ const columns: TableColumnsType<Review> = [
   { title: '评分', key: 'scores', width: 220 },
   { title: '状态', key: 'status', width: 100 },
   { title: '时间', dataIndex: 'createdAt', width: 160 },
-  { title: '操作', key: 'action', width: 100 },
+  { title: '操作', key: 'action', width: 120 },
 ];
 
 function scoreLine(row: Review) {
@@ -64,6 +73,12 @@ function openAudit(row: Review) {
   current.value = row;
   reply.value = row.reply || '';
   open.value = true;
+}
+
+function openReplyAudit(row: Review) {
+  current.value = row;
+  reply.value = '';
+  replyOpen.value = true;
 }
 
 async function load() {
@@ -91,12 +106,35 @@ async function decide(pass: boolean) {
   }
 }
 
+async function decideReply(id: number, pass: boolean) {
+  if (deciding.value) return;
+  deciding.value = true;
+  try {
+    const action = pass ? 'approve' : 'reject';
+    await requestClient.post(`/review-replies/${id}/${action}`, {
+      reply: reply.value.trim(),
+    });
+    message.success(pass ? '已通过' : '已驳回');
+    reply.value = '';
+    const reviewId = current.value?.id;
+    await load();
+    const next = rows.value.find((item) => item.id === reviewId);
+    if (!next?.pendingReplies?.length) {
+      replyOpen.value = false;
+      return;
+    }
+    current.value = next;
+  } finally {
+    deciding.value = false;
+  }
+}
+
 onMounted(load);
 </script>
 
 <template>
   <Page
-    description="点审核后可以查看评论和图片，再通过或驳回。回复会显示给顾客。"
+    description="评论和回复都要审核，通过后才会公开。商家只在审核时回复。"
     title="用户评价"
   >
     <Card>
@@ -124,6 +162,14 @@ onMounted(load);
               @click="openAudit(record as Review)"
             >
               审核
+            </Button>
+            <Button
+              v-else-if="(record as Review).pendingReplies?.length"
+              size="small"
+              type="primary"
+              @click="openReplyAudit(record as Review)"
+            >
+              审核回复
             </Button>
           </template>
         </template>
@@ -164,12 +210,62 @@ onMounted(load);
         />
         <div class="audit-actions">
           <Button :loading="deciding" danger @click="decide(false)">
-驳回
-</Button>
+            驳回
+          </Button>
           <Button :loading="deciding" type="primary" @click="decide(true)">
-通过
-</Button>
+            通过
+          </Button>
         </div>
+      </template>
+    </Modal>
+    <Modal
+      :confirm-loading="deciding"
+      :footer="null"
+      :open="replyOpen"
+      title="审核回复"
+      width="680px"
+      @cancel="replyOpen = false"
+    >
+      <template v-if="current">
+        <div class="audit-line">
+          {{ current.memberName }} · {{ current.productName }}
+        </div>
+        <div class="audit-content">
+          {{ current.content || '顾客没有写评论' }}
+        </div>
+        <div
+          v-for="item in current.pendingReplies"
+          :key="item.id"
+          class="audit-pending"
+        >
+          <div>{{ item.memberName }}：{{ item.content }}</div>
+          <div class="audit-actions">
+            <Button
+              :loading="deciding"
+              danger
+              size="small"
+              @click="decideReply(item.id, false)"
+            >
+              驳回
+            </Button>
+            <Button
+              :loading="deciding"
+              size="small"
+              type="primary"
+              @click="decideReply(item.id, true)"
+            >
+              通过
+            </Button>
+          </div>
+        </div>
+        <div class="audit-label">回复评论</div>
+        <Input.TextArea
+          v-model:value="reply"
+          :maxlength="500"
+          :rows="4"
+          placeholder="回复顾客，选填。通过或驳回时一并保存。"
+          show-count
+        />
       </template>
     </Modal>
   </Page>
@@ -191,6 +287,16 @@ onMounted(load);
 .audit-empty {
   margin-bottom: 16px;
   color: #98a2b3;
+}
+
+.audit-pending {
+  padding: 12px;
+  margin-top: 12px;
+  line-height: 1.6;
+  color: #1c1c1c;
+  white-space: pre-wrap;
+  background: #f8fafc;
+  border-radius: 8px;
 }
 
 .audit-label {
