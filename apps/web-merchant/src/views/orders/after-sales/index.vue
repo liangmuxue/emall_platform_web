@@ -56,6 +56,7 @@ const filters = [
   { key: 'PENDING_MERCHANT', label: '待处理' },
   { key: 'WAIT_RETURN', label: '待寄回' },
   { key: 'REJECTED', label: '已拒绝' },
+  { key: 'REFUNDING', label: '退款中' },
   { key: 'REFUNDED', label: '已退款' },
   { key: 'ALL', label: '全部' },
 ];
@@ -71,6 +72,7 @@ const color: Record<string, string> = {
   CLOSED: 'default',
   PENDING_MERCHANT: 'blue',
   REFUNDED: 'green',
+  REFUNDING: 'orange',
   REJECTED: 'red',
   WAIT_RETURN: 'gold',
 };
@@ -90,6 +92,22 @@ async function show(row: CaseRow) {
   detail.value = await requestClient.get<CaseRow>(`/after-sales/${row.id}`);
 }
 
+async function refreshRefund() {
+  if (!detail.value || acting.value) return;
+  acting.value = true;
+  try {
+    detail.value = await requestClient.post<CaseRow>(
+      `/after-sales/${detail.value.id}/refresh`,
+    );
+    message.success(
+      detail.value.status === 'REFUNDED' ? '已退款' : '退款还在处理',
+    );
+    await load();
+  } finally {
+    acting.value = false;
+  }
+}
+
 async function act(path: 'agree' | 'receive' | 'reject') {
   if (!detail.value || acting.value) return;
   if (path === 'reject' && !reply.value.trim()) {
@@ -102,7 +120,11 @@ async function act(path: 'agree' | 'receive' | 'reject') {
       `/after-sales/${detail.value.id}/${path}`,
       path === 'receive' ? {} : { reply: reply.value.trim() },
     );
-    message.success(path === 'reject' ? '已拒绝' : '已处理');
+    let tip = '已退款';
+    if (path === 'reject') tip = '已拒绝';
+    else if (detail.value.status === 'REFUNDING')
+      tip = '退款已提交，钱正在退回微信';
+    message.success(tip);
     reply.value = '';
     await load();
   } finally {
@@ -288,6 +310,17 @@ onMounted(load);
               @click="act('receive')"
             >
               确认收货并退款
+            </Button>
+          </div>
+        </section>
+        <section v-if="detail.status === 'REFUNDING'" class="block decide">
+          <div class="block-title">退款处理中</div>
+          <p class="hint">
+            钱正在退回顾客微信。到账后点刷新，订单会变成已退款。
+          </p>
+          <div class="actions">
+            <Button :loading="acting" type="primary" @click="refreshRefund">
+              刷新退款状态
             </Button>
           </div>
         </section>

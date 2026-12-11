@@ -101,9 +101,14 @@ async function verdict() {
       `/after-sales/${detail.value.id}/arbitrate`,
       { support: support.value, result: result.value.trim() },
     );
-    message.success(
-      support.value === 'BUYER' ? '已支持顾客并退款' : '已支持商家',
-    );
+    let tip = '已支持商家';
+    if (support.value === 'BUYER') {
+      tip =
+        detail.value.status === 'REFUNDING'
+          ? '已支持顾客，钱正在退回微信'
+          : '已支持顾客并退款';
+    }
+    message.success(tip);
     await load();
   } finally {
     acting.value = false;

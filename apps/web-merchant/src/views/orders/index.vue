@@ -59,6 +59,7 @@ const rows = ref<Order[]>([]);
 const filter = ref('ALL');
 const loading = ref(false);
 const acting = ref(false);
+const refunding = ref(false);
 const detailOpen = ref(false);
 const detailLoading = ref(false);
 const detail = ref<null | Order>(null);
@@ -98,9 +99,20 @@ function usedText(amount?: string) {
 
 function tone(status: string) {
   if (status === 'WAIT_SHIP') return 'processing';
-  if (status === 'SHIPPING') return 'warning';
+  if (status === 'SHIPPING' || status === 'REFUNDING') return 'warning';
   if (status === 'WAIT_RECEIVE') return 'success';
   return 'default';
+}
+
+function canRefund(order: null | Order) {
+  if (!order) return false;
+  return [
+    'COMPLETED',
+    'REFUNDING',
+    'SHIPPING',
+    'WAIT_RECEIVE',
+    'WAIT_SHIP',
+  ].includes(order.status);
 }
 
 async function load() {
@@ -122,6 +134,34 @@ async function openDetail(order: Order | Record<string, any>) {
   } finally {
     detailLoading.value = false;
   }
+}
+
+async function refund() {
+  const order = detail.value;
+  if (!order || refunding.value) return;
+  Modal.confirm({
+    title: '退款',
+    content: '确认把这单剩余实付退回顾客的微信？',
+    okText: '确认退款',
+    cancelText: '取消',
+    async onOk() {
+      refunding.value = true;
+      try {
+        const result = await requestClient.post<{ status: string }>(
+          `/orders/${order.id}/refund`,
+        );
+        message.success(
+          result.status === 'REFUNDING'
+            ? '退款已提交，钱正在退回微信'
+            : '已退款',
+        );
+        detailOpen.value = false;
+        await load();
+      } finally {
+        refunding.value = false;
+      }
+    },
+  });
 }
 
 async function submit() {
@@ -186,6 +226,8 @@ onMounted(load);
             <Radio.Button value="SHIPPING">配送中</Radio.Button>
             <Radio.Button value="WAIT_RECEIVE">待收货</Radio.Button>
             <Radio.Button value="COMPLETED">已完成</Radio.Button>
+            <Radio.Button value="REFUNDING">退款中</Radio.Button>
+            <Radio.Button value="REFUNDED">已退款</Radio.Button>
           </Radio.Group>
           <Button class="refresh" @click="load">刷新</Button>
         </div>
@@ -346,6 +388,14 @@ onMounted(load);
           <p v-else>订单明细</p>
           <div>
             <Button @click="detailOpen = false">关闭</Button>
+            <Button
+              v-if="canRefund(detail)"
+              danger
+              :loading="refunding"
+              @click="refund"
+            >
+              退款
+            </Button>
             <Button
               v-if="detail.actionName"
               :loading="acting"
