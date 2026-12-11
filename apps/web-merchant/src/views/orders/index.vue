@@ -59,7 +59,6 @@ const rows = ref<Order[]>([]);
 const filter = ref('ALL');
 const loading = ref(false);
 const acting = ref(false);
-const refunding = ref(false);
 const detailOpen = ref(false);
 const detailLoading = ref(false);
 const detail = ref<null | Order>(null);
@@ -104,15 +103,9 @@ function tone(status: string) {
   return 'default';
 }
 
-function canRefund(order: null | Order) {
+function waitsForReturn(order: null | Order) {
   if (!order) return false;
-  return [
-    'COMPLETED',
-    'REFUNDING',
-    'SHIPPING',
-    'WAIT_RECEIVE',
-    'WAIT_SHIP',
-  ].includes(order.status);
+  return ['COMPLETED', 'SHIPPING', 'WAIT_RECEIVE'].includes(order.status);
 }
 
 async function load() {
@@ -134,34 +127,6 @@ async function openDetail(order: Order | Record<string, any>) {
   } finally {
     detailLoading.value = false;
   }
-}
-
-async function refund() {
-  const order = detail.value;
-  if (!order || refunding.value) return;
-  Modal.confirm({
-    title: '退款',
-    content: '确认把这单剩余实付退回顾客的微信？',
-    okText: '确认退款',
-    cancelText: '取消',
-    async onOk() {
-      refunding.value = true;
-      try {
-        const result = await requestClient.post<{ status: string }>(
-          `/orders/${order.id}/refund`,
-        );
-        message.success(
-          result.status === 'REFUNDING'
-            ? '退款已提交，钱正在退回微信'
-            : '已退款',
-        );
-        detailOpen.value = false;
-        await load();
-      } finally {
-        refunding.value = false;
-      }
-    },
-  });
 }
 
 async function submit() {
@@ -385,17 +350,12 @@ onMounted(load);
                 : '进入待收货，等顾客确认收货。'
             }}
           </p>
+          <p v-else-if="waitsForReturn(detail)">
+            退款由顾客在小程序发起。货收回后，到售后处理里确认退款。
+          </p>
           <p v-else>订单明细</p>
           <div>
             <Button @click="detailOpen = false">关闭</Button>
-            <Button
-              v-if="canRefund(detail)"
-              danger
-              :loading="refunding"
-              @click="refund"
-            >
-              退款
-            </Button>
             <Button
               v-if="detail.actionName"
               :loading="acting"

@@ -108,7 +108,25 @@ async function refreshRefund() {
   }
 }
 
-async function act(path: 'agree' | 'receive' | 'reject') {
+async function settle(restoreStock: boolean) {
+  if (!detail.value || acting.value) return;
+  acting.value = true;
+  try {
+    detail.value = await requestClient.post<CaseRow>(
+      `/after-sales/${detail.value.id}/receive`,
+      { restoreStock },
+    );
+    message.success(
+      restoreStock ? '已确认收回，正在退款' : '已退款，库存没有加回',
+    );
+    reply.value = '';
+    await load();
+  } finally {
+    acting.value = false;
+  }
+}
+
+async function act(path: 'agree' | 'reject') {
   if (!detail.value || acting.value) return;
   if (path === 'reject' && !reply.value.trim()) {
     message.warning('请填写拒绝原因');
@@ -118,7 +136,7 @@ async function act(path: 'agree' | 'receive' | 'reject') {
   try {
     detail.value = await requestClient.post<CaseRow>(
       `/after-sales/${detail.value.id}/${path}`,
-      path === 'receive' ? {} : { reply: reply.value.trim() },
+      { reply: reply.value.trim() },
     );
     let tip = '已退款';
     if (path === 'reject') tip = '已拒绝';
@@ -219,8 +237,8 @@ onMounted(load);
           </div>
           <div>
             <span>退货物流</span>
-            <b>{{ detail.trackingNo || '暂无单号' }}</b>
-            <small>顾客寄回后填写</small>
+            <b>{{ detail.trackingNo || '可不填' }}</b>
+            <small>商家确认收回即可退款</small>
           </div>
         </div>
 
@@ -263,11 +281,11 @@ onMounted(load);
           class="block decide"
         >
           <div class="block-title">处理这单</div>
-          <p
-            v-if="detail.status === 'WAIT_RETURN' && !detail.trackingNo"
-            class="hint"
-          >
-            顾客还没填写退货单号，暂时不能确认收货。
+          <p v-if="detail.type === 'RETURN_REFUND'" class="hint">
+            确认货已经收回再退款，库存会加回去。如果商量好只退钱、货不退回，选仅退款，库存不加。
+          </p>
+          <p v-else-if="detail.type === 'REFUND_ONLY'" class="hint">
+            这是未发货退款。同意后直接退款，库存加回去。
           </p>
           <Input.TextArea
             v-model:value="reply"
@@ -292,24 +310,19 @@ onMounted(load);
               同意并退款
             </Button>
             <Button
-              v-if="
-                detail.status === 'PENDING_MERCHANT' &&
-                detail.type === 'RETURN_REFUND'
-              "
+              v-if="detail.type === 'RETURN_REFUND'"
               :loading="acting"
-              type="primary"
-              @click="act('agree')"
+              @click="settle(false)"
             >
-              同意退货
+              仅退款，不回库存
             </Button>
             <Button
-              v-if="detail.status === 'WAIT_RETURN'"
-              :disabled="!detail.trackingNo"
+              v-if="detail.type === 'RETURN_REFUND'"
               :loading="acting"
               type="primary"
-              @click="act('receive')"
+              @click="settle(true)"
             >
-              确认收货并退款
+              确认收回并退款
             </Button>
           </div>
         </section>
