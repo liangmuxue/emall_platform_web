@@ -42,6 +42,16 @@ const routes: RouteRecordRaw[] = [
           title: '编辑商品',
         },
       },
+      {
+        name: 'GoodsShareOffer',
+        path: 'share-offer',
+        component: () => import('#/views/goods/share-offer/index.vue'),
+        meta: {
+          authority: ['products'],
+          hideInMenu: true,
+          title: '分享优惠',
+        },
+      },
     ],
   },
 ];

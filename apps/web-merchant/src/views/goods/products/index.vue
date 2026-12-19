@@ -72,7 +72,7 @@ const columns: TableColumnsType = [
   { title: '类目', dataIndex: 'categoryName', key: 'categoryName', width: 160 },
   { title: '总库存', dataIndex: 'stock', key: 'stock', width: 110 },
   { title: '状态', dataIndex: 'statusName', key: 'status', width: 160 },
-  { title: '操作', key: 'action', width: 168, fixed: 'right' },
+  { title: '操作', key: 'action', width: 240, fixed: 'right' },
 ];
 
 const statusColor: Record<string, string> = {
@@ -410,6 +410,13 @@ onMounted(load);
                   @click="router.push(`/goods/edit?id=${record.id}`)"
                 >
                   编辑
+                </Button>
+                <Button
+                  size="small"
+                  type="link"
+                  @click="router.push(`/goods/share-offer?id=${record.id}`)"
+                >
+                  分享优惠
                 </Button>
                 <Button
                   v-if="submittable(record.salesStatus)"
