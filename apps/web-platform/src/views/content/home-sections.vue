@@ -3,7 +3,7 @@ import { onMounted, ref } from 'vue';
 
 import { Page } from '@vben/common-ui';
 
-import { Button, Card, message, Spin, Switch } from 'ant-design-vue';
+import { Button, Card, Input, message, Spin, Switch } from 'ant-design-vue';
 
 import { requestClient } from '#/api/request';
 
@@ -15,35 +15,81 @@ type Section = {
 };
 
 const rows = ref<Section[]>([]);
+const saved = ref<Section[]>([]);
 const loading = ref(false);
 const saving = ref(false);
+let pending: null | Section[] = null;
+
+function snapshot(list: Section[]) {
+  return list.map((item) => ({ ...item, title: item.title.trim() }));
+}
+
+function sameRows(left: Section[], right: Section[]) {
+  return (
+    left.length === right.length &&
+    left.every((item, index) => {
+      const other = right[index];
+      return (
+        other &&
+        item.key === other.key &&
+        item.hidden === other.hidden &&
+        item.title.trim() === other.title.trim()
+      );
+    })
+  );
+}
 
 async function load() {
   loading.value = true;
   try {
     rows.value = await requestClient.get<Section[]>('/home-sections');
+    saved.value = snapshot(rows.value);
   } finally {
     loading.value = false;
   }
 }
 
 async function save(next: Section[]) {
+  const prepared = snapshot(next);
+  const invalid = prepared.find(
+    (item) => !item.title || item.title.length > 40,
+  );
+  if (invalid) {
+    message.warning('板块标题请填写 1 到 40 个字');
+    await load();
+    return;
+  }
+  if (sameRows(prepared, saved.value)) return;
+  if (saving.value) {
+    pending = prepared;
+    return;
+  }
   saving.value = true;
   try {
     rows.value = await requestClient.put<Section[]>('/home-sections', {
-      sections: next.map((item) => ({ key: item.key, hidden: item.hidden })),
+      sections: prepared.map((item) => ({
+        hidden: item.hidden,
+        key: item.key,
+        title: item.title,
+      })),
     });
+    saved.value = snapshot(rows.value);
     message.success('首页板块已保存');
   } catch {
     await load();
   } finally {
     saving.value = false;
+    if (pending) {
+      const again = pending;
+      pending = null;
+      void save(again);
+    }
   }
 }
 
 function move(index: number, step: number) {
   const target = index + step;
-  if (target < 0 || target >= rows.value.length || saving.value) return;
+  if (target < 0 || target >= rows.value.length) return;
   const next = [...rows.value];
   const current = next[index];
   const swap = next[target];
@@ -54,11 +100,14 @@ function move(index: number, step: number) {
 }
 
 function toggle(index: number, hidden: boolean) {
-  if (saving.value) return;
   const next = rows.value.map((item, itemIndex) =>
     itemIndex === index ? { ...item, hidden } : item,
   );
   void save(next);
+}
+
+function saveTitle() {
+  void save(rows.value);
 }
 
 onMounted(() => {
@@ -68,7 +117,7 @@ onMounted(() => {
 
 <template>
   <Page
-    description="首页第一块健康建议固定展示。下面这些板块可以调整上下顺序，也可以隐藏。"
+    description="首页第一块健康建议固定展示。下面这些板块可以改标题、调整上下顺序，也可以隐藏。"
     title="首页板块"
   >
     <Spin :spinning="loading || saving">
@@ -82,22 +131,28 @@ onMounted(() => {
         </div>
         <div v-for="(row, index) in rows" :key="row.key" class="section-row">
           <div class="section-copy">
-            <b>{{ row.title }}</b>
+            <Input
+              v-model:value="row.title"
+              :disabled="saving"
+              :maxlength="40"
+              placeholder="板块标题"
+              @blur="saveTitle"
+              @press-enter="saveTitle"
+            />
             <small>{{ row.hidden ? '首页不显示' : '首页显示' }}</small>
           </div>
           <div class="section-actions">
-            <Button :disabled="index === 0 || saving" @click="move(index, -1)">
-上移
-</Button>
+            <Button :disabled="index === 0" @click="move(index, -1)">
+              上移
+            </Button>
             <Button
-              :disabled="index === rows.length - 1 || saving"
+              :disabled="index === rows.length - 1"
               @click="move(index, 1)"
             >
               下移
             </Button>
             <Switch
               :checked="!row.hidden"
-              :disabled="saving"
               checked-children="显示"
               un-checked-children="隐藏"
               @change="(checked) => toggle(index, !checked)"
@@ -127,8 +182,7 @@ onMounted(() => {
   border-top: 1px solid #eef2f6;
 }
 
-.fixed-row b,
-.section-copy b {
+.fixed-row b {
   display: block;
   font-size: 15px;
   color: #1f2d46;
@@ -146,6 +200,18 @@ onMounted(() => {
   font-size: 13px;
   font-weight: 600;
   color: #3d5c55;
+}
+
+.section-copy {
+  flex: 1;
+  min-width: 0;
+}
+
+.section-copy :deep(.ant-input) {
+  max-width: 280px;
+  font-size: 15px;
+  font-weight: 600;
+  color: #1f2d46;
 }
 
 .section-actions {
