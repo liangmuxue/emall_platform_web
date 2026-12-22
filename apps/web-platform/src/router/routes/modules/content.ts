@@ -22,6 +22,16 @@ const routes: RouteRecordRaw[] = [
         },
       },
       {
+        name: 'ContentHomeSections',
+        path: 'home-sections',
+        component: () => import('#/views/content/home-sections.vue'),
+        meta: {
+          authority: ['rules'],
+          icon: 'lucide:panels-top-left',
+          title: '首页板块',
+        },
+      },
+      {
         name: 'ContentVideos',
         path: 'videos',
         component: () => import('#/views/content/videos.vue'),
