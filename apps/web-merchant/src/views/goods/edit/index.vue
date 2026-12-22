@@ -16,7 +16,6 @@ import { Page } from '@vben/common-ui';
 import {
   Button,
   Card,
-  Checkbox,
   Input,
   InputNumber,
   message,
@@ -139,10 +138,9 @@ const previewSold = computed(
 );
 const previewImage = computed(() => form.imageUrls[0] || '');
 const columns = computed(() => {
-  const base = [{ title: '规格商品', key: 'name', width: 280 }];
-  if (form.specImages) base.push({ title: '规格图', key: 'image', width: 88 });
   return [
-    ...base,
+    { title: '规格商品', key: 'name', width: 280 },
+    { title: '规格图', key: 'image', width: 88 },
     { title: '单位', key: 'unit', width: 110 },
     { title: '售价', key: 'sale', width: 120 },
     { title: '划线价', key: 'market', width: 120 },
@@ -600,7 +598,7 @@ async function loadProduct(id: string) {
   form.isHot = Boolean(product.isHot);
   form.isHomeRecommend = Boolean(product.isHomeRecommend);
   form.imageUrls = product.imageUrls || [];
-  form.specImages = product.specImages !== false;
+  form.specImages = true;
   salesStatus.value = product.salesStatus || '';
   soldCount.value = product.soldCount || 0;
   form.specs = (product.skus || []).map((sku) => ({
@@ -636,7 +634,7 @@ function assistantDraft() {
     spuNo: form.spuNo,
     fakeSold: form.fakeSold ?? null,
     imageCount: form.imageUrls.length,
-    specImages: form.specImages,
+    specImages: true,
     specs: form.specs.map((spec) => ({
       skuName: spec.skuName,
       parentName:
@@ -661,8 +659,7 @@ function applyAssistant(product: Record<string, any>) {
   if (product.categoryId) form.categoryId = Number(product.categoryId);
   if (product.fakeSold !== undefined && product.fakeSold !== null)
     form.fakeSold = Number(product.fakeSold);
-  if (typeof product.specImages === 'boolean')
-    form.specImages = product.specImages;
+  form.specImages = true;
   if (Array.isArray(product.imageUrls)) {
     product.imageUrls.forEach((url: string) => {
       if (form.imageUrls.length < 5 && url && !form.imageUrls.includes(url))
@@ -750,7 +747,7 @@ function payload() {
     skus: form.specs.map((sku) => {
       const group = hasChildren(sku.key);
       return {
-        imageUrl: form.specImages ? sku.imageUrl : '',
+        imageUrl: sku.imageUrl,
         key: sku.key,
         marketPrice: group ? null : sku.marketPrice,
         memberPrice: group ? null : sku.memberPrice,
@@ -761,7 +758,7 @@ function payload() {
         unitName: group ? null : sku.unitName,
       };
     }),
-    specImages: form.specImages,
+    specImages: true,
     spuNo: form.spuNo.trim(),
   };
 }
@@ -796,6 +793,10 @@ function validateStep(index: number) {
   for (const spec of form.specs) {
     if (!spec.skuName.trim()) {
       message.warning('请填写规格名称');
+      return false;
+    }
+    if (!spec.imageUrl) {
+      message.warning(`请上传「${spec.skuName}」的规格图`);
       return false;
     }
     if (hasChildren(spec.key)) continue;
@@ -1104,11 +1105,7 @@ onBeforeUnmount(() => {
             <p class="hint">
               最多两级。没有下级的行才填写单位、价格和库存；一级规格加上子规格后，这些内容改由第二级填写。
             </p>
-            <div class="option-line">
-              <Checkbox v-model:checked="form.specImages">
-                为每个规格商品上传图片
-              </Checkbox>
-            </div>
+            <p class="hint">每个规格都要上传图片，没有图片不能保存或提交。</p>
             <Table
               v-if="tableRows.length"
               class="spec-table"
@@ -1476,7 +1473,7 @@ onBeforeUnmount(() => {
           step === 0
             ? '填写名称和类目后进入规格。'
             : step === 1
-              ? '可售规格需要单位、售价和库存。'
+              ? '每个规格都要上传图片。可售规格还需要单位、售价和库存。'
               : submittable
                 ? '确认图文后可以保存草稿或提交审核。'
                 : '确认图文后保存，当前状态保持不变。'
