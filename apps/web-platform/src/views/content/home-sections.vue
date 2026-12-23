@@ -3,7 +3,15 @@ import { onMounted, ref } from 'vue';
 
 import { Page } from '@vben/common-ui';
 
-import { Button, Card, Input, message, Spin, Switch } from 'ant-design-vue';
+import {
+  Button,
+  Card,
+  Input,
+  message,
+  Select,
+  Spin,
+  Switch,
+} from 'ant-design-vue';
 
 import { requestClient } from '#/api/request';
 
@@ -14,8 +22,37 @@ type Section = {
   title: string;
 };
 
+type Banner = {
+  action: string;
+  key: string;
+  linkType: 'H5' | 'MINI';
+  linkUrl: string;
+  title: string;
+};
+
+const MINI_PAGES = [
+  { label: '首页', value: '/pages/home/home' },
+  { label: '健康商城', value: '/pages/shop/shop' },
+  { label: '健康顾问', value: '/pages/consultant/consultant' },
+  { label: '购物车', value: '/pages/cart/cart' },
+  { label: '我的', value: '/pages/profile/profile' },
+  { label: '健康档案', value: '/pages/health/health' },
+  { label: '科普视频', value: '/pages/videos/videos' },
+  { label: '专题列表', value: '/pages/topics/topics' },
+  { label: '健康咨询', value: '/pages/notices/notices' },
+  { label: '积分', value: '/pages/points/points' },
+  { label: '邀请', value: '/pages/invite/invite' },
+  { label: '收货地址', value: '/pages/address/address' },
+  { label: '自提点', value: '/pages/pickup/pickup' },
+  { label: '报告解读', value: '/pages/report/report' },
+  { label: '家人关怀', value: '/pages/family/family' },
+  { label: '直播', value: '/pages/live/live' },
+];
+
 const rows = ref<Section[]>([]);
 const saved = ref<Section[]>([]);
+const banners = ref<Banner[]>([]);
+const savedBanners = ref<Banner[]>([]);
 const loading = ref(false);
 const saving = ref(false);
 let pending: null | Section[] = null;
@@ -39,14 +76,104 @@ function sameRows(left: Section[], right: Section[]) {
   );
 }
 
+function bannerTitle(title: string) {
+  return title.replaceAll('\n', '');
+}
+
+function miniPageValue(url: string) {
+  return MINI_PAGES.some((item) => item.value === url) ? url : 'custom';
+}
+
 async function load() {
   loading.value = true;
   try {
-    rows.value = await requestClient.get<Section[]>('/home-sections');
+    const [sections, bannerRows] = await Promise.all([
+      requestClient.get<Section[]>('/home-sections'),
+      requestClient.get<Banner[]>('/home-banners'),
+    ]);
+    rows.value = sections;
     saved.value = snapshot(rows.value);
+    banners.value = bannerRows;
+    savedBanners.value = bannerRows.map((item) => ({ ...item }));
   } finally {
     loading.value = false;
   }
+}
+
+async function saveBanners() {
+  const prepared = banners.value.map((item) => ({
+    ...item,
+    linkUrl: item.linkUrl.trim(),
+  }));
+  const invalid = prepared.find((item) => {
+    if (item.linkType === 'H5') return !/^https:\/\/.+/i.test(item.linkUrl);
+    return !item.linkUrl.startsWith('/pages/');
+  });
+  if (invalid) {
+    message.warning(
+      invalid.linkType === 'H5'
+        ? 'H5 地址需以 https:// 开头'
+        : '小程序页面路径需以 /pages/ 开头',
+    );
+    banners.value = savedBanners.value.map((item) => ({ ...item }));
+    return;
+  }
+  if (
+    prepared.length === savedBanners.value.length &&
+    prepared.every((item, index) => {
+      const other = savedBanners.value[index];
+      return (
+        other &&
+        item.key === other.key &&
+        item.linkType === other.linkType &&
+        item.linkUrl === other.linkUrl
+      );
+    })
+  ) {
+    return;
+  }
+  saving.value = true;
+  try {
+    banners.value = await requestClient.put<Banner[]>('/home-banners', {
+      banners: prepared.map((item) => ({
+        key: item.key,
+        linkType: item.linkType,
+        linkUrl: item.linkUrl,
+      })),
+    });
+    savedBanners.value = banners.value.map((item) => ({ ...item }));
+    message.success('首页横幅已保存');
+  } catch {
+    await load();
+  } finally {
+    saving.value = false;
+  }
+}
+
+function changeBannerType(index: number, linkType: 'H5' | 'MINI') {
+  const current = banners.value[index];
+  if (!current) return;
+  let linkUrl = current.linkUrl;
+  if (linkType === 'H5' && current.linkType !== 'H5') linkUrl = 'https://';
+  if (linkType === 'MINI' && current.linkType !== 'MINI') {
+    linkUrl = '/pages/consultant/consultant';
+  }
+  banners.value[index] = {
+    ...current,
+    linkType,
+    linkUrl,
+  };
+  if (linkType === 'MINI') void saveBanners();
+}
+
+function changeMiniPage(index: number, value: string) {
+  const current = banners.value[index];
+  if (!current) return;
+  banners.value[index] = {
+    ...current,
+    linkUrl: value === 'custom' ? '/pages/' : value,
+  };
+  if (value !== 'custom') void saveBanners();
 }
 
 async function save(next: Section[]) {
@@ -117,15 +244,64 @@ onMounted(() => {
 
 <template>
   <Page
-    description="首页第一块健康建议固定展示。下面这些板块可以改标题、调整上下顺序，也可以隐藏。"
+    description="首页最上面三块横幅可以设置跳到小程序页面或 H5 页面。下面这些板块可以改标题、调整上下顺序，也可以隐藏。"
     title="首页板块"
   >
     <Spin :spinning="loading || saving">
+      <Card class="banner-card" title="首页横幅">
+        <div
+          v-for="(banner, index) in banners"
+          :key="banner.key"
+          class="banner-row"
+        >
+          <div class="section-copy">
+            <b>{{ bannerTitle(banner.title) }}</b>
+            <small>{{ banner.action }}</small>
+          </div>
+          <div class="banner-actions">
+            <Select
+              :value="banner.linkType"
+              :options="[
+                { label: '小程序页面', value: 'MINI' },
+                { label: 'H5 页面', value: 'H5' },
+              ]"
+              style="width: 140px"
+              @change="
+                (value) => changeBannerType(index, value as 'H5' | 'MINI')
+              "
+            />
+            <Select
+              v-if="banner.linkType === 'MINI'"
+              :value="miniPageValue(banner.linkUrl)"
+              :options="[
+                ...MINI_PAGES,
+                { label: '自定义路径', value: 'custom' },
+              ]"
+              style="width: 180px"
+              @change="(value) => changeMiniPage(index, String(value))"
+            />
+            <Input
+              v-if="
+                banner.linkType === 'H5' ||
+                miniPageValue(banner.linkUrl) === 'custom'
+              "
+              v-model:value="banner.linkUrl"
+              :placeholder="
+                banner.linkType === 'H5'
+                  ? 'https://'
+                  : '/pages/product/product?id='
+              "
+              @blur="saveBanners"
+              @press-enter="saveBanners"
+            />
+          </div>
+        </div>
+      </Card>
       <Card>
         <div class="fixed-row">
           <div>
             <b>健康建议</b>
-            <small>首页第一块，固定在最上面</small>
+            <small>首页第一块横幅，固定在最上面</small>
           </div>
           <span>固定显示</span>
         </div>
@@ -214,10 +390,37 @@ onMounted(() => {
   color: #1f2d46;
 }
 
-.section-actions {
+.section-actions,
+.banner-actions {
   display: flex;
   flex: none;
   gap: 8px;
   align-items: center;
+}
+
+.banner-card {
+  margin-bottom: 16px;
+}
+
+.banner-row {
+  display: flex;
+  gap: 16px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 16px 4px;
+}
+
+.banner-row + .banner-row {
+  border-top: 1px solid #eef2f6;
+}
+
+.banner-row b {
+  display: block;
+  font-size: 15px;
+  color: #1f2d46;
+}
+
+.banner-actions :deep(.ant-input) {
+  width: 280px;
 }
 </style>
