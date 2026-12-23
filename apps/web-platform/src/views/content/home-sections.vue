@@ -23,11 +23,10 @@ type Section = {
 };
 
 type Banner = {
-  action: string;
   key: string;
   linkType: 'H5' | 'MINI';
   linkUrl: string;
-  title: string;
+  picture: string;
 };
 
 const MINI_PAGES = [
@@ -55,7 +54,10 @@ const banners = ref<Banner[]>([]);
 const savedBanners = ref<Banner[]>([]);
 const loading = ref(false);
 const saving = ref(false);
+const uploadingIndex = ref(-1);
+const bannerInput = ref<HTMLInputElement | null>(null);
 let pending: null | Section[] = null;
+let uploadTarget = -1;
 
 function snapshot(list: Section[]) {
   return list.map((item) => ({ ...item, title: item.title.trim() }));
@@ -76,12 +78,17 @@ function sameRows(left: Section[], right: Section[]) {
   );
 }
 
-function bannerTitle(title: string) {
-  return title.replaceAll('\n', '');
-}
-
 function miniPageValue(url: string) {
   return MINI_PAGES.some((item) => item.value === url) ? url : 'custom';
+}
+
+function bannerPreview(url: string) {
+  if (!url || url.startsWith('/assets/')) return '';
+  return url;
+}
+
+function bannerLabel(index: number) {
+  return `第 ${index + 1} 张`;
 }
 
 async function load() {
@@ -104,7 +111,14 @@ async function saveBanners() {
   const prepared = banners.value.map((item) => ({
     ...item,
     linkUrl: item.linkUrl.trim(),
+    picture: (item.picture || '').trim(),
   }));
+  const missingImage = prepared.find((item) => !item.picture);
+  if (missingImage) {
+    message.warning('请上传横幅图片');
+    banners.value = savedBanners.value.map((item) => ({ ...item }));
+    return;
+  }
   const invalid = prepared.find((item) => {
     if (item.linkType === 'H5') return !/^https:\/\/.+/i.test(item.linkUrl);
     return !item.linkUrl.startsWith('/pages/');
@@ -126,7 +140,8 @@ async function saveBanners() {
         other &&
         item.key === other.key &&
         item.linkType === other.linkType &&
-        item.linkUrl === other.linkUrl
+        item.linkUrl === other.linkUrl &&
+        item.picture === other.picture
       );
     })
   ) {
@@ -139,6 +154,7 @@ async function saveBanners() {
         key: item.key,
         linkType: item.linkType,
         linkUrl: item.linkUrl,
+        picture: item.picture,
       })),
     });
     savedBanners.value = banners.value.map((item) => ({ ...item }));
@@ -174,6 +190,47 @@ function changeMiniPage(index: number, value: string) {
     linkUrl: value === 'custom' ? '/pages/' : value,
   };
   if (value !== 'custom') void saveBanners();
+}
+
+function pickBannerImage(index: number) {
+  uploadTarget = index;
+  bannerInput.value?.click();
+}
+
+function checkBannerImage(file: File) {
+  if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
+    message.warning('横幅图片仅支持 JPG、PNG 或 WebP');
+    return false;
+  }
+  if (file.size > 5 * 1024 * 1024) {
+    message.warning('横幅图片不能超过 5MB');
+    return false;
+  }
+  return true;
+}
+
+async function onBannerImage(event: Event) {
+  const input = event.target as HTMLInputElement;
+  const file = input.files?.[0];
+  const index = uploadTarget;
+  input.value = '';
+  uploadTarget = -1;
+  const current = banners.value[index];
+  if (!file || !current || !checkBannerImage(file)) return;
+  uploadingIndex.value = index;
+  try {
+    const result = await requestClient.upload<{ url: string }>(
+      '/content-files',
+      { file, kind: 'cover' },
+      { timeout: 60_000 },
+    );
+    banners.value[index] = { ...current, picture: result.url };
+    await saveBanners();
+  } catch {
+    message.warning('横幅图片上传失败');
+  } finally {
+    uploadingIndex.value = -1;
+  }
 }
 
 async function save(next: Section[]) {
@@ -244,19 +301,40 @@ onMounted(() => {
 
 <template>
   <Page
-    description="首页最上面三块横幅可以设置跳到小程序页面或 H5 页面。下面这些板块可以改标题、调整上下顺序，也可以隐藏。"
+    description="首页最上面三块横幅都是图片，可以更换图片，并设置点击后跳到小程序页面或 H5 页面。下面这些板块可以改标题、调整上下顺序，也可以隐藏。"
     title="首页板块"
   >
     <Spin :spinning="loading || saving">
       <Card class="banner-card" title="首页横幅">
+        <input
+          ref="bannerInput"
+          accept="image/jpeg,image/png,image/webp"
+          class="banner-file"
+          type="file"
+          @change="onBannerImage"
+        />
         <div
           v-for="(banner, index) in banners"
           :key="banner.key"
           class="banner-row"
         >
+          <button
+            class="banner-preview"
+            type="button"
+            @click="pickBannerImage(index)"
+          >
+            <img
+              v-if="bannerPreview(banner.picture)"
+              alt=""
+              :src="bannerPreview(banner.picture)"
+            />
+            <span v-else>{{
+              uploadingIndex === index ? '上传中' : '上传图片'
+            }}</span>
+          </button>
           <div class="section-copy">
-            <b>{{ bannerTitle(banner.title) }}</b>
-            <small>{{ banner.action }}</small>
+            <b>{{ bannerLabel(index) }}</b>
+            <small>点击图片可更换，建议做成整张横幅图</small>
           </div>
           <div class="banner-actions">
             <Select
@@ -400,6 +478,33 @@ onMounted(() => {
 
 .banner-card {
   margin-bottom: 16px;
+}
+
+.banner-file {
+  display: none;
+}
+
+.banner-preview {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 168px;
+  height: 72px;
+  padding: 0;
+  overflow: hidden;
+  color: #5b6b7c;
+  cursor: pointer;
+  background: #f4f7f9;
+  border: 1px solid #d9e3ea;
+  border-radius: 10px;
+}
+
+.banner-preview img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
 }
 
 .banner-row {
