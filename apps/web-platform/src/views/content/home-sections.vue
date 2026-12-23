@@ -116,7 +116,6 @@ async function saveBanners() {
   const missingImage = prepared.find((item) => !item.picture);
   if (missingImage) {
     message.warning('请上传横幅图片');
-    banners.value = savedBanners.value.map((item) => ({ ...item }));
     return;
   }
   const invalid = prepared.find((item) => {
@@ -129,7 +128,6 @@ async function saveBanners() {
         ? 'H5 地址需以 https:// 开头'
         : '小程序页面路径需以 /pages/ 开头',
     );
-    banners.value = savedBanners.value.map((item) => ({ ...item }));
     return;
   }
   if (
@@ -190,6 +188,44 @@ function changeMiniPage(index: number, value: string) {
     linkUrl: value === 'custom' ? '/pages/' : value,
   };
   if (value !== 'custom') void saveBanners();
+}
+
+function addBanner() {
+  if (banners.value.length >= 10) {
+    message.warning('首页横幅最多 10 张');
+    return;
+  }
+  banners.value = [
+    ...banners.value,
+    {
+      key: `n${Date.now()}`,
+      linkType: 'MINI',
+      linkUrl: '/pages/shop/shop',
+      picture: '',
+    },
+  ];
+}
+
+function removeBanner(index: number) {
+  if (banners.value.length <= 1) {
+    message.warning('至少保留 1 张横幅');
+    return;
+  }
+  banners.value = banners.value.filter((_, itemIndex) => itemIndex !== index);
+  void saveBanners();
+}
+
+function moveBanner(index: number, step: number) {
+  const target = index + step;
+  if (target < 0 || target >= banners.value.length) return;
+  const next = [...banners.value];
+  const current = next[index];
+  const swap = next[target];
+  if (!current || !swap) return;
+  next[index] = swap;
+  next[target] = current;
+  banners.value = next;
+  void saveBanners();
 }
 
 function pickBannerImage(index: number) {
@@ -301,11 +337,14 @@ onMounted(() => {
 
 <template>
   <Page
-    description="首页最上面三块横幅都是图片，可以更换图片，并设置点击后跳到小程序页面或 H5 页面。下面这些板块可以改标题、调整上下顺序，也可以隐藏。"
+    description="首页横幅都是图片，可以新增、删除、调整顺序、更换图片，并设置点击后跳到小程序页面或 H5 页面。下面这些板块可以改标题、调整上下顺序，也可以隐藏。"
     title="首页板块"
   >
     <Spin :spinning="loading || saving">
       <Card class="banner-card" title="首页横幅">
+        <template #extra>
+          <Button type="primary" @click="addBanner">新增横幅</Button>
+        </template>
         <input
           ref="bannerInput"
           accept="image/jpeg,image/png,image/webp"
@@ -372,14 +411,30 @@ onMounted(() => {
               @blur="saveBanners"
               @press-enter="saveBanners"
             />
+            <Button :disabled="index === 0" @click="moveBanner(index, -1)">
+              上移
+            </Button>
+            <Button
+              :disabled="index === banners.length - 1"
+              @click="moveBanner(index, 1)"
+            >
+              下移
+            </Button>
+            <Button
+              danger
+              :disabled="banners.length <= 1"
+              @click="removeBanner(index)"
+            >
+              删除
+            </Button>
           </div>
         </div>
       </Card>
       <Card>
         <div class="fixed-row">
           <div>
-            <b>健康建议</b>
-            <small>首页第一块横幅，固定在最上面</small>
+            <b>顶部横幅</b>
+            <small>始终在首页最上面，里面的图片可以新增、删除和调整顺序</small>
           </div>
           <span>固定显示</span>
         </div>
@@ -523,6 +578,11 @@ onMounted(() => {
   display: block;
   font-size: 15px;
   color: #1f2d46;
+}
+
+.banner-actions {
+  flex-wrap: wrap;
+  justify-content: flex-end;
 }
 
 .banner-actions :deep(.ant-input) {
