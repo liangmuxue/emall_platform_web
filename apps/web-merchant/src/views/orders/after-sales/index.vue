@@ -116,9 +116,13 @@ async function settle(restoreStock: boolean) {
       `/after-sales/${detail.value.id}/receive`,
       { restoreStock },
     );
-    message.success(
-      restoreStock ? '已确认收回，正在退款' : '已退款，库存没有加回',
-    );
+    let tip = '已退款，库存没有加回';
+    if (detail.value.type === 'EXCHANGE' || detail.value.type === 'REPAIR') {
+      tip = '已确认收回';
+    } else if (restoreStock) {
+      tip = '已确认收回，正在退款';
+    }
+    message.success(tip);
     reply.value = '';
     await load();
   } finally {
@@ -138,10 +142,14 @@ async function act(path: 'agree' | 'reject') {
       `/after-sales/${detail.value.id}/${path}`,
       { reply: reply.value.trim() },
     );
-    let tip = '已退款';
+    let tip = '已处理';
     if (path === 'reject') tip = '已拒绝';
     else if (detail.value.status === 'REFUNDING')
       tip = '退款已提交，钱正在退回微信';
+    else if (detail.value.status === 'WAIT_RETURN')
+      tip = '已同意，等顾客退回商品';
+    else if (detail.value.status === 'REFUNDED') tip = '已退款';
+    else if (detail.value.status === 'CLOSED') tip = '已同意这单售后';
     message.success(tip);
     reply.value = '';
     await load();
@@ -287,6 +295,20 @@ onMounted(load);
           <p v-else-if="detail.type === 'REFUND_ONLY'" class="hint">
             这是未发货退款。同意后直接退款，库存加回去。
           </p>
+          <p
+            v-else-if="detail.type === 'EXCHANGE' || detail.type === 'REPAIR'"
+            class="hint"
+          >
+            同意后等顾客把货退回。确认收回后这单售后结束，不会退款。
+          </p>
+          <p
+            v-else-if="
+              detail.type === 'RESHIP' || detail.type === 'PRICE_PROTECT'
+            "
+            class="hint"
+          >
+            同意后这单售后结束，不会自动退款。补寄或退差价请按约定处理。
+          </p>
           <Input.TextArea
             v-model:value="reply"
             :maxlength="200"
@@ -301,13 +323,17 @@ onMounted(load);
             <Button
               v-if="
                 detail.status === 'PENDING_MERCHANT' &&
-                detail.type === 'REFUND_ONLY'
+                (detail.type === 'REFUND_ONLY' ||
+                  detail.type === 'EXCHANGE' ||
+                  detail.type === 'REPAIR' ||
+                  detail.type === 'RESHIP' ||
+                  detail.type === 'PRICE_PROTECT')
               "
               :loading="acting"
               type="primary"
               @click="act('agree')"
             >
-              同意并退款
+              {{ detail.type === 'REFUND_ONLY' ? '同意并退款' : '同意申请' }}
             </Button>
             <Button
               v-if="detail.type === 'RETURN_REFUND'"
@@ -323,6 +349,17 @@ onMounted(load);
               @click="settle(true)"
             >
               确认收回并退款
+            </Button>
+            <Button
+              v-if="
+                detail.status === 'WAIT_RETURN' &&
+                (detail.type === 'EXCHANGE' || detail.type === 'REPAIR')
+              "
+              :loading="acting"
+              type="primary"
+              @click="settle(true)"
+            >
+              确认收回
             </Button>
           </div>
         </section>
