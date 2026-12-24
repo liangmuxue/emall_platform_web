@@ -21,6 +21,16 @@ const routes: RouteRecordRaw[] = [
           title: '售后仲裁',
         },
       },
+      {
+        name: 'PlatformAfterSaleReasons',
+        path: 'after-sale-reasons',
+        component: () => import('#/views/orders/after-sale-reasons.vue'),
+        meta: {
+          authority: ['aftersales'],
+          icon: 'lucide:list-checks',
+          title: '售后原因',
+        },
+      },
     ],
   },
 ];
