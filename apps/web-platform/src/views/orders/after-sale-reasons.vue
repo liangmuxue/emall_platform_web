@@ -8,29 +8,40 @@ import { Button, Card, Input, message, Spin, Switch } from 'ant-design-vue';
 import { requestClient } from '#/api/request';
 
 type Reason = {
+  applyType?: string;
   enabled: boolean;
   id: number;
   text: string;
 };
 
-const rows = ref<Reason[]>([]);
+const refundRows = ref<Reason[]>([]);
+const exchangeRows = ref<Reason[]>([]);
 const loading = ref(false);
-const saving = ref(false);
+const savingRefund = ref(false);
+const savingExchange = ref(false);
 
 onMounted(() => {
   void load();
 });
 
+function splitRows(rows: Reason[]) {
+  refundRows.value = rows.filter(
+    (item) => !item.applyType || item.applyType === 'RETURN_REFUND',
+  );
+  exchangeRows.value = rows.filter((item) => item.applyType === 'EXCHANGE');
+}
+
 async function load() {
   loading.value = true;
   try {
-    rows.value = await requestClient.get<Reason[]>('/after-sale-reasons');
+    splitRows(await requestClient.get<Reason[]>('/after-sale-reasons'));
   } finally {
     loading.value = false;
   }
 }
 
-function addReason() {
+function addReason(kind: 'exchange' | 'refund') {
+  const rows = kind === 'exchange' ? exchangeRows : refundRows;
   if (rows.value.length >= 20) {
     message.warning('申请原因最多 20 条');
     return;
@@ -38,7 +49,8 @@ function addReason() {
   rows.value = [...rows.value, { enabled: true, id: 0, text: '' }];
 }
 
-function removeReason(index: number) {
+function removeReason(kind: 'exchange' | 'refund', index: number) {
+  const rows = kind === 'exchange' ? exchangeRows : refundRows;
   if (rows.value.length <= 1) {
     message.warning('至少保留 1 条申请原因');
     return;
@@ -46,7 +58,8 @@ function removeReason(index: number) {
   rows.value = rows.value.filter((_, itemIndex) => itemIndex !== index);
 }
 
-function moveReason(index: number, step: number) {
+function moveReason(kind: 'exchange' | 'refund', index: number, step: number) {
+  const rows = kind === 'exchange' ? exchangeRows : refundRows;
   const target = index + step;
   if (target < 0 || target >= rows.value.length) return;
   const next = [...rows.value];
@@ -58,13 +71,16 @@ function moveReason(index: number, step: number) {
   rows.value = next;
 }
 
-function toggle(index: number, enabled: boolean) {
+function toggle(kind: 'exchange' | 'refund', index: number, enabled: boolean) {
+  const rows = kind === 'exchange' ? exchangeRows : refundRows;
   const current = rows.value[index];
   if (!current) return;
   rows.value[index] = { ...current, enabled };
 }
 
-async function save() {
+async function save(kind: 'exchange' | 'refund') {
+  const rows = kind === 'exchange' ? exchangeRows : refundRows;
+  const saving = kind === 'exchange' ? savingExchange : savingRefund;
   const prepared = rows.value.map((item) => ({
     enabled: item.enabled,
     id: item.id > 0 ? item.id : null,
@@ -81,9 +97,12 @@ async function save() {
   }
   saving.value = true;
   try {
-    rows.value = await requestClient.put<Reason[]>('/after-sale-reasons', {
-      reasons: prepared,
-    });
+    splitRows(
+      await requestClient.put<Reason[]>('/after-sale-reasons', {
+        reasons: prepared,
+        type: kind === 'exchange' ? 'EXCHANGE' : 'RETURN_REFUND',
+      }),
+    );
     message.success('已保存');
   } finally {
     saving.value = false;
@@ -94,53 +113,119 @@ async function save() {
 <template>
   <Page title="售后原因">
     <Spin :spinning="loading">
-      <Card>
+      <Card title="退货原因">
         <div class="hint">
-          顾客申请已发货售后时，从这些原因里单选一条。停用后小程序不再显示。
+          顾客申请已发货退货时，从这些原因里单选一条。停用后小程序不再显示。
         </div>
         <div
-          v-for="(row, index) in rows"
-          :key="row.id || `new-${index}`"
+          v-for="(row, index) in refundRows"
+          :key="row.id || `refund-${index}`"
           class="reason-row"
         >
           <Input
             v-model:value="row.text"
-            :disabled="saving"
+            :disabled="savingRefund"
             :maxlength="40"
-            placeholder="申请原因"
+            placeholder="退货原因"
           />
           <div class="reason-actions">
             <Button
-              :disabled="index === 0 || saving"
-              @click="moveReason(index, -1)"
+              :disabled="index === 0 || savingRefund"
+              @click="moveReason('refund', index, -1)"
             >
               上移
             </Button>
             <Button
-              :disabled="index === rows.length - 1 || saving"
-              @click="moveReason(index, 1)"
+              :disabled="index === refundRows.length - 1 || savingRefund"
+              @click="moveReason('refund', index, 1)"
             >
               下移
             </Button>
             <Switch
               :checked="row.enabled"
-              :disabled="saving"
+              :disabled="savingRefund"
               checked-children="启用"
               un-checked-children="停用"
-              @change="(checked) => toggle(index, Boolean(checked))"
+              @change="(checked) => toggle('refund', index, Boolean(checked))"
             />
             <Button
               danger
-              :disabled="rows.length <= 1 || saving"
-              @click="removeReason(index)"
+              :disabled="refundRows.length <= 1 || savingRefund"
+              @click="removeReason('refund', index)"
             >
               删除
             </Button>
           </div>
         </div>
         <div class="reason-foot">
-          <Button :disabled="saving" @click="addReason">新增原因</Button>
-          <Button type="primary" :loading="saving" @click="save">保存</Button>
+          <Button :disabled="savingRefund" @click="addReason('refund')">
+            新增原因
+          </Button>
+          <Button
+            type="primary"
+            :loading="savingRefund"
+            @click="save('refund')"
+          >
+            保存
+          </Button>
+        </div>
+      </Card>
+
+      <Card class="reason-card" title="换货原因">
+        <div class="hint">
+          顾客申请换货时，从这些原因里单选一条。停用后小程序不再显示。
+        </div>
+        <div
+          v-for="(row, index) in exchangeRows"
+          :key="row.id || `exchange-${index}`"
+          class="reason-row"
+        >
+          <Input
+            v-model:value="row.text"
+            :disabled="savingExchange"
+            :maxlength="40"
+            placeholder="换货原因"
+          />
+          <div class="reason-actions">
+            <Button
+              :disabled="index === 0 || savingExchange"
+              @click="moveReason('exchange', index, -1)"
+            >
+              上移
+            </Button>
+            <Button
+              :disabled="index === exchangeRows.length - 1 || savingExchange"
+              @click="moveReason('exchange', index, 1)"
+            >
+              下移
+            </Button>
+            <Switch
+              :checked="row.enabled"
+              :disabled="savingExchange"
+              checked-children="启用"
+              un-checked-children="停用"
+              @change="(checked) => toggle('exchange', index, Boolean(checked))"
+            />
+            <Button
+              danger
+              :disabled="exchangeRows.length <= 1 || savingExchange"
+              @click="removeReason('exchange', index)"
+            >
+              删除
+            </Button>
+          </div>
+        </div>
+        <div class="reason-foot">
+          <Button :disabled="savingExchange" @click="addReason('exchange')">
+            新增原因
+          </Button>
+          <Button
+            type="primary"
+            :loading="savingExchange"
+            @click="save('exchange')"
+          >
+            保存
+          </Button>
         </div>
       </Card>
     </Spin>
@@ -153,6 +238,10 @@ async function save() {
   font-size: 13px;
   line-height: 1.6;
   color: #667085;
+}
+
+.reason-card {
+  margin-top: 16px;
 }
 
 .reason-row {
