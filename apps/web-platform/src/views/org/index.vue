@@ -264,8 +264,13 @@ async function saveStaff() {
     await requestClient.put(`/org/staff/${editingId.value}`, payload);
     message.success('员工已保存');
   } else {
-    await requestClient.post('/org/staff', payload);
-    message.success('员工已新增，初始密码 123456');
+    const created = await requestClient.post<{ initialPassword?: string }>(
+      '/org/staff',
+      payload,
+    );
+    message.success(
+      `员工已新增，初始密码 ${created.initialPassword || 'Yj@123456'}`,
+    );
   }
   staffOpen.value = false;
   await load();
@@ -281,7 +286,7 @@ watch(tab, load, { immediate: true });
         {{
           tab === 'roles'
             ? '维护平台岗位和可访问菜单。平台端不设部门。'
-            : '维护平台员工。新员工初始密码是 123456，登录账号创建后不能改。'
+            : '维护平台员工。新员工初始密码是 Yj@123456，登录后可自行修改。登录账号创建后不能改。'
         }}
       </p>
       <Button
@@ -546,7 +551,7 @@ watch(tab, load, { immediate: true });
       </template>
       <div v-if="editingId" class="note">登录账号创建后不能修改。</div>
       <div v-else class="note password">
-        <b>123456</b>
+        <b>Yj@123456</b>
         <span>初始密码。员工首次登录后建议自行修改。</span>
       </div>
       <Form layout="vertical">

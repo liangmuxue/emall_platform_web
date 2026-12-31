@@ -139,7 +139,7 @@ async function save() {
       owner: form.value.owner.trim(),
       shop: form.value.shop.trim(),
     });
-    message.success('账号已开通，初始密码 123456');
+    message.success('账号已开通，初始密码 Yj@123456');
   }
   open.value = false;
   await load();
@@ -153,7 +153,7 @@ onMounted(load);
     <div class="head">
       <p class="lead">
         开通商家经营后台登录号。菜单权限由商家端岗位决定，这里只绑定初始岗位。一个商户对应一个店铺，初始密码是
-        123456。
+        Yj@123456。
       </p>
       <Button type="primary" @click="openCreate">开通账号</Button>
     </div>
@@ -235,7 +235,7 @@ onMounted(load);
         商户、店铺和登录账号已开通，这里可以调整岗位和启用状态。
       </div>
       <div v-else class="note password">
-        <b>123456</b>
+        <b>Yj@123456</b>
         <span>初始密码。商家首次登录经营后台后建议自行修改。</span>
       </div>
       <Form layout="vertical">

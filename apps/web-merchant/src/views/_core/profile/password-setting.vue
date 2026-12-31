@@ -31,7 +31,11 @@ const formSchema = computed((): VbenFormSchema[] => {
         passwordStrength: true,
         placeholder: '请输入新密码',
       },
-      rules: z.string().min(6, { message: '新密码至少 6 位' }),
+      rules: z
+        .string()
+        .min(8, { message: '新密码至少 8 位' })
+        .regex(/[A-Za-z]/, { message: '新密码需同时包含字母和数字' })
+        .regex(/\d/, { message: '新密码需同时包含字母和数字' }),
     },
     {
       fieldName: 'confirmPassword',

@@ -35,9 +35,17 @@ function resetForm() {
   errors.confirmPassword = '';
 }
 
+function passwordError(value: string) {
+  if (value.length < 8) return '新密码至少 8 位';
+  if (!/[A-Za-z]/.test(value) || !/\d/.test(value)) {
+    return '新密码需同时包含字母和数字';
+  }
+  return '';
+}
+
 function validate() {
   errors.oldPassword = form.oldPassword ? '' : '请输入当前密码';
-  errors.newPassword = form.newPassword.length >= 6 ? '' : '新密码至少 6 位';
+  errors.newPassword = passwordError(form.newPassword);
   if (!form.confirmPassword) {
     errors.confirmPassword = '请再次输入新密码';
   } else if (form.confirmPassword === form.newPassword) {
@@ -134,7 +142,7 @@ async function handleSubmit() {
       <label class="block">
         <span class="mb-1.5 flex items-baseline justify-between">
           <span class="text-[13px] font-medium text-foreground/80">新密码</span>
-          <span class="text-xs text-muted-foreground">至少 6 位</span>
+          <span class="text-xs text-muted-foreground">至少 8 位，含字母和数字</span>
         </span>
         <InputPassword
           v-model:value="form.newPassword"

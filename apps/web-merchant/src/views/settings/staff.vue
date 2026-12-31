@@ -76,8 +76,13 @@ async function save() {
     await requestClient.put(`/org/staff/${editingId.value}`, form.value);
     message.success('员工已保存');
   } else {
-    await requestClient.post('/org/staff', form.value);
-    message.success('员工已新增，初始密码 123456');
+    const created = await requestClient.post<{ initialPassword?: string }>(
+      '/org/staff',
+      form.value,
+    );
+    message.success(
+      `员工已新增，初始密码 ${created.initialPassword || 'Yj@123456'}`,
+    );
   }
   open.value = false;
   await load();
@@ -90,7 +95,7 @@ onMounted(load);
   <Page title="员工账号">
     <div class="toolbar">
       <span class="muted">员工使用登录账号进入商家后台，菜单由岗位决定。新账号初始密码
-        123456，登录账号创建后不能改。</span>
+        Yj@123456，登录后可在右上角修改密码。登录账号创建后不能改。</span>
       <Button type="primary" @click="edit()">新增员工</Button>
     </div>
     <Table
